@@ -79,6 +79,8 @@ $statement->bindValue(':limit', $perPage, PDO::PARAM_INT);
 $statement->bindValue(':offset', $offset, PDO::PARAM_INT);
 $statement->execute();
 $posts = $statement->fetchAll();
+$leadPost = $posts[0] ?? null;
+$archivePosts = array_slice($posts, 1);
 
 $categories = db()->query(
     "SELECT DISTINCT c.name, c.slug FROM categories c
@@ -109,17 +111,28 @@ $activePage = 'home';
 require __DIR__ . '/includes/header.php';
 ?>
 <section class="hero editorial-masthead">
-    <p class="eyebrow masthead-label"><span class="eyebrow-line"></span> Independent journal <span class="masthead-date"><?= h(date('F Y')) ?></span></p>
-    <div class="hero-copy">
-        <h1><?= h(site_setting('site_name', 'Fieldnotes')) ?><span class="masthead-period">.</span></h1>
-        <div class="hero-foot">
-            <p class="hero-description"><?= h(site_setting('site_description', 'An independent journal for curious minds.')) ?></p>
-            <a class="text-link" href="#latest">Browse the stories <span aria-hidden="true">↓</span></a>
-        </div>
+    <div class="masthead-topline">
+        <p class="eyebrow masthead-label"><span class="eyebrow-line"></span> Independent journal</p>
+        <span class="masthead-date">VOL. 01 <span aria-hidden="true">/</span> <?= h(date('F Y')) ?></span>
     </div>
+    <div class="masthead-layout">
+        <div class="hero-copy">
+            <h1><?= h(site_setting('site_name', 'Fieldnotes')) ?><span class="masthead-period">.</span></h1>
+            <div class="hero-foot">
+                <p class="hero-description"><?= h(site_setting('site_description', 'An independent journal for curious minds.')) ?></p>
+                <a class="masthead-cta" href="#latest">Explore the journal <span aria-hidden="true">↘</span></a>
+            </div>
+        </div>
+        <aside class="masthead-manifesto" aria-label="A journal for curious people">
+            <span class="manifesto-label">A JOURNAL FOR THE CURIOUS</span>
+            <p class="manifesto-type">Look<br><em>closer.</em></p>
+            <div class="manifesto-footer"><span>Ideas, people &amp; places</span><span aria-hidden="true">FN—01</span></div>
+        </aside>
+    </div>
+    <div class="masthead-bottom"><span>Thoughtful writing, made to be read slowly.</span><span><?= number_format($totalPosts) ?> <?= $totalPosts === 1 ? 'story' : 'stories' ?> <?= $query !== '' || $category !== '' || $tag !== '' || $from !== '' || $to !== '' ? 'found' : 'in the journal' ?></span></div>
 </section>
 
-<?php if ($popularPosts !== []): ?>
+<?php if (count($popularPosts) > 1): ?>
     <section class="popular-section">
         <div class="section-heading"><div><p class="eyebrow">The reading list</p><h2>Most read</h2></div></div>
         <div class="popular-story-grid"><?php foreach ($popularPosts as $popular): ?><a href="<?= h(article_url((string) $popular['slug'])) ?>" class="popular-story"><span><?= number_format((int) $popular['views']) ?> reads</span><strong><?= h((string) $popular['title']) ?></strong><small><?= h((string) $popular['excerpt']) ?></small></a><?php endforeach; ?></div>
@@ -149,22 +162,42 @@ require __DIR__ . '/includes/header.php';
     <?php if ($posts === []): ?>
         <div class="empty-state public-empty"><span class="empty-icon" aria-hidden="true">—</span><h3><?= $query !== '' || $category !== '' || $tag !== '' || $from !== '' || $to !== '' ? 'Nothing turned up.' : 'The journal is just getting started.' ?></h3><p><?= $query !== '' || $category !== '' || $tag !== '' || $from !== '' || $to !== '' ? 'Try a different search, or clear the filters to see every story.' : 'There are no published stories yet. Come back soon, or sign in to start writing.' ?></p><?php if ($query !== '' || $category !== '' || $tag !== '' || $from !== '' || $to !== ''): ?><a class="text-link" href="index.php#latest">Clear filters <span aria-hidden="true">↗</span></a><?php endif; ?></div>
     <?php else: ?>
-        <div class="story-grid">
-            <?php foreach ($posts as $index => $post): ?>
-                <?php $wordCount = str_word_count(strip_tags((string) $post['content'])); ?>
-                <article class="story-card<?= !empty($post['featured_image']) ? ' has-image' : '' ?>">
-                    <?php if (!empty($post['featured_image'])): ?>
-                        <a class="story-art has-featured-image" href="<?= h(article_url((string) $post['slug'])) ?>" aria-label="Read <?= h((string) $post['title']) ?>">
-                            <img src="<?= h((string) $post['featured_image']) ?>" alt="" loading="lazy">
-                        </a>
-                    <?php endif; ?>
-                    <div class="story-card-body"><div class="story-meta"><span class="story-index">No. <?= str_pad((string) ($offset + $index + 1), 2, '0', STR_PAD_LEFT) ?></span><span><?= h((string) $post['category_names']) ?></span><time><?= h(format_date((string) $post['published_at'])) ?></time></div><h3><a href="<?= h(article_url((string) $post['slug'])) ?>"><?= h((string) $post['title']) ?></a></h3><p><?= h((string) $post['excerpt']) ?></p>
+        <?php $leadWordCount = str_word_count(strip_tags((string) $leadPost['content'])); ?>
+        <article class="lead-story">
+            <a class="lead-story-art<?= !empty($leadPost['featured_image']) ? ' has-image' : '' ?>" href="<?= h(article_url((string) $leadPost['slug'])) ?>" aria-label="Read <?= h((string) $leadPost['title']) ?>">
+                <?php if (!empty($leadPost['featured_image'])): ?>
+                    <img src="<?= h((string) $leadPost['featured_image']) ?>" alt="" loading="lazy">
+                <?php else: ?>
+                    <span class="lead-art-top"><?= h(strtoupper(site_setting('site_name', 'Fieldnotes'))) ?> <span>— NO. <?= str_pad((string) ($offset + 1), 2, '0', STR_PAD_LEFT) ?></span></span>
+                    <span class="lead-art-mark" aria-hidden="true">“</span>
+                    <span class="lead-art-bottom">A STORY TO STAY WITH YOU <span>↗</span></span>
+                <?php endif; ?>
+            </a>
+            <div class="lead-story-copy">
+                <div class="story-meta"><span class="story-index">THE LATEST</span><span><?= h((string) $leadPost['category_names']) ?></span><time><?= h(format_date((string) $leadPost['published_at'])) ?></time></div>
+                <h3><a href="<?= h(article_url((string) $leadPost['slug'])) ?>"><?= h((string) $leadPost['title']) ?></a></h3>
+                <p class="lead-story-excerpt"><?= h((string) $leadPost['excerpt']) ?></p>
+                <div class="lead-story-footer">
+                    <div class="story-byline"><span class="author-avatar"><?= h(strtoupper(substr((string) $leadPost['author_name'], 0, 1))) ?></span><span><?= h((string) $leadPost['author_name']) ?></span><span class="reading-time"><?= max(1, (int) ceil($leadWordCount / 220)) ?> min read</span></div>
+                    <a class="lead-read-link" href="<?= h(article_url((string) $leadPost['slug'])) ?>">Read the story <span aria-hidden="true">↗</span></a>
+                </div>
+            </div>
+        </article>
+        <?php if ($archivePosts !== []): ?>
+            <div class="archive-heading"><span>MORE FROM THE JOURNAL</span><span>CONTINUE READING ↓</span></div>
+            <div class="archive-grid">
+                <?php foreach ($archivePosts as $index => $post): ?>
+                    <?php $wordCount = str_word_count(strip_tags((string) $post['content'])); ?>
+                    <article class="archive-story">
+                        <div class="story-meta"><span class="story-index">No. <?= str_pad((string) ($offset + $index + 2), 2, '0', STR_PAD_LEFT) ?></span><span><?= h((string) $post['category_names']) ?></span><time><?= h(format_date((string) $post['published_at'])) ?></time></div>
+                        <h3><a href="<?= h(article_url((string) $post['slug'])) ?>"><?= h((string) $post['title']) ?></a></h3>
+                        <p><?= h((string) $post['excerpt']) ?></p>
                         <?php if ($post['tag_names']): ?><p class="story-tag-list"><?php foreach (explode(', ', (string) $post['tag_names']) as $tagName): ?><span><?= h($tagName) ?></span><?php endforeach; ?></p><?php endif; ?>
-                        <div class="story-byline"><span class="author-avatar"><?= h(strtoupper(substr((string) $post['author_name'], 0, 1))) ?></span><span><?= h((string) $post['author_name']) ?></span><span class="reading-time"><?= max(1, (int) ceil($wordCount / 220)) ?> min read</span></div>
-                    </div>
-                </article>
-            <?php endforeach; ?>
-        </div>
+                        <div class="archive-story-footer"><span><?= h((string) $post['author_name']) ?> <span aria-hidden="true">·</span> <?= max(1, (int) ceil($wordCount / 220)) ?> min read</span><a href="<?= h(article_url((string) $post['slug'])) ?>" aria-label="Read <?= h((string) $post['title']) ?>">↗</a></div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
         <?php if ($totalPages > 1): ?><nav class="pagination" aria-label="Story pages"><?php if ($page > 1): ?><a href="?q=<?= urlencode($query) ?>&amp;category=<?= urlencode($category) ?>&amp;tag=<?= urlencode($tag) ?>&amp;from=<?= urlencode($from) ?>&amp;to=<?= urlencode($to) ?>&amp;page=<?= $page - 1 ?>#latest">← Previous</a><?php endif; ?><span>Page <?= $page ?> of <?= $totalPages ?></span><?php if ($page < $totalPages): ?><a href="?q=<?= urlencode($query) ?>&amp;category=<?= urlencode($category) ?>&amp;tag=<?= urlencode($tag) ?>&amp;from=<?= urlencode($from) ?>&amp;to=<?= urlencode($to) ?>&amp;page=<?= $page + 1 ?>#latest">Next →</a><?php endif; ?></nav><?php endif; ?>
     <?php endif; ?>
 </section>

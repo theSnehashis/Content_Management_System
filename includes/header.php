@@ -16,7 +16,7 @@ $notice = take_flash();
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <base href="<?= h(rtrim(APP_BASE_URL, '/') . '/') ?>">
-    <meta name="theme-color" content="#f6f5f1">
+    <meta name="theme-color" content="#f3f0e8">
     <title><?= h($pageTitle) ?> · <?= h($siteName) ?></title>
     <?php if ($faviconPath !== ''): ?><link rel="icon" href="<?= h($faviconPath) ?>"><?php endif; ?>
     <meta name="description" content="<?= h($pageMetaDescription) ?>">
@@ -38,7 +38,7 @@ $notice = take_flash();
                 document.documentElement.dataset.theme = savedTheme;
                 const themeColor = document.querySelector('meta[name="theme-color"]');
                 if (themeColor) {
-                    themeColor.content = savedTheme === 'dark' ? '#151816' : '#f6f5f1';
+                    themeColor.content = savedTheme === 'dark' ? '#111815' : '#f3f0e8';
                 }
             }
         } catch (error) {
