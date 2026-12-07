@@ -1,0 +1,70 @@
+<?php
+$siteName = site_setting('site_name', 'Fieldnotes');
+$pageTitle = $pageTitle ?? $siteName;
+$activePage = $activePage ?? '';
+$pageMetaDescription = $pageMetaDescription ?? site_setting('site_description', 'An independent journal for curious minds.');
+$socialImage = $socialImage ?? '';
+$logoPath = site_setting('logo_path');
+$faviconPath = site_setting('favicon_path');
+$author = current_author();
+$notice = take_flash();
+?>
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <base href="<?= h(rtrim(APP_BASE_URL, '/') . '/') ?>">
+    <meta name="theme-color" content="#f7f6f2">
+    <title><?= h($pageTitle) ?> · <?= h($siteName) ?></title>
+    <?php if ($faviconPath !== ''): ?><link rel="icon" href="<?= h($faviconPath) ?>"><?php endif; ?>
+    <meta name="description" content="<?= h($pageMetaDescription) ?>">
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="<?= h($pageTitle) ?>">
+    <meta property="og:description" content="<?= h($pageMetaDescription) ?>">
+    <?php if ($socialImage !== ''): ?><meta property="og:image" content="<?= h($socialImage) ?>"><?php endif; ?>
+    <meta name="twitter:card" content="<?= $socialImage !== '' ? 'summary_large_image' : 'summary' ?>">
+    <meta name="twitter:title" content="<?= h($pageTitle) ?>">
+    <meta name="twitter:description" content="<?= h($pageMetaDescription) ?>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="site-header">
+    <div class="nav-shell">
+        <a class="brand" href="index.php" aria-label="<?= h($siteName) ?> home">
+            <?php if ($logoPath !== ''): ?><img class="brand-logo" src="<?= h($logoPath) ?>" alt=""><?php else: ?><span class="brand-mark">f.</span><?php endif; ?>
+            <span><?= h($siteName) ?><span class="brand-period">.</span></span>
+        </a>
+        <nav class="main-nav" aria-label="Main navigation">
+            <a class="<?= $activePage === 'home' ? 'is-active' : '' ?>" href="index.php">Stories</a>
+            <?php if ($author !== null): ?>
+                <a class="<?= $activePage === 'dashboard' ? 'is-active' : '' ?>" href="<?= $author['role'] === 'super_admin' ? 'admin.php' : ($author['role'] === 'editor' ? 'editor.php' : 'dashboard.php') ?>">Workspace</a>
+                <?php if ($author['role'] === 'super_admin'): ?><a class="<?= $activePage === 'admin' ? 'is-active' : '' ?>" href="admin.php">Admin</a><?php elseif ($author['role'] === 'editor'): ?><a class="<?= $activePage === 'admin' ? 'is-active' : '' ?>" href="editor.php">Editorial</a><?php endif; ?>
+                <?php if (in_array($author['role'], ['author', 'editor', 'super_admin'], true)): ?><a class="nav-write" href="post-edit.php">Write a story <span aria-hidden="true">↗</span></a><?php endif; ?>
+                <?php if (in_array($author['role'], ['author', 'editor', 'super_admin'], true)): ?><a href="admin-media.php">Media</a><?php endif; ?>
+                <?php
+                $unreadCountQuery = db()->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = :user_id AND is_read = 0');
+                $unreadCountQuery->execute(['user_id' => $author['id']]);
+                $unreadCount = (int) $unreadCountQuery->fetchColumn();
+                ?>
+                <a href="notifications.php">Notifications<?= $unreadCount > 0 ? ' (' . $unreadCount . ')' : '' ?></a>
+                <a href="profile.php">Profile</a>
+                <span class="nav-author">Hi, <?= h($author['name']) ?></span>
+                <form class="nav-form" action="logout.php" method="post">
+                    <?= csrf_field() ?>
+                    <button class="nav-link-button" type="submit">Sign out</button>
+                </form>
+            <?php else: ?>
+                <a href="login.php">Author sign in</a>
+                <a class="nav-write" href="register.php">Become an author <span aria-hidden="true">↗</span></a>
+            <?php endif; ?>
+        </nav>
+    </div>
+</header>
+<main class="page-shell">
+    <?php if ($notice !== null): ?>
+        <div class="flash flash-<?= h($notice['type']) ?>" role="status"><?= h($notice['message']) ?></div>
+    <?php endif; ?>

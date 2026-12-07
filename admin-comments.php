@@ -1,0 +1,43 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/includes/bootstrap.php';
+
+require_editor();
+$status = (string) ($_GET['status'] ?? 'pending');
+if (!in_array($status, ['pending', 'approved', 'rejected', 'spam', 'all'], true)) {
+    $status = 'pending';
+}
+$parameters = [];
+$where = '';
+if ($status !== 'all') {
+    $where = ' WHERE c.status = :status';
+    $parameters['status'] = $status;
+}
+$statement = db()->prepare(
+    "SELECT c.id, c.post_id, c.parent_id, c.name, c.email, c.body, c.status, c.created_at,
+        p.title AS post_title, p.slug, a.name AS author_name
+     FROM comments c JOIN posts p ON p.id = c.post_id
+     LEFT JOIN authors a ON a.id = p.author_id$where
+     ORDER BY CASE WHEN c.status = 'pending' THEN 0 ELSE 1 END, c.created_at DESC LIMIT 100"
+);
+$statement->execute($parameters);
+$comments = $statement->fetchAll();
+
+$pageTitle = 'Comment moderation';
+$activePage = 'admin';
+require __DIR__ . '/includes/header.php';
+?>
+<section class="dashboard admin-dashboard">
+    <a class="back-link" href="admin.php">← Back to admin dashboard</a>
+    <div class="dashboard-list-heading admin-page-heading"><div><p class="eyebrow"><span class="eyebrow-line"></span>Community moderation</p><h1>Comments</h1><p class="dashboard-welcome">Comments remain hidden until an editor approves them.</p></div></div>
+    <form class="admin-filter-bar" action="admin-comments.php" method="get"><label><span class="sr-only">Filter comments by status</span><select name="status"><option value="pending" <?= $status === 'pending' ? 'selected' : '' ?>>Pending review</option><option value="approved" <?= $status === 'approved' ? 'selected' : '' ?>>Approved</option><option value="rejected" <?= $status === 'rejected' ? 'selected' : '' ?>>Rejected</option><option value="spam" <?= $status === 'spam' ? 'selected' : '' ?>>Spam</option><option value="all" <?= $status === 'all' ? 'selected' : '' ?>>All</option></select></label><button class="button button-dark" type="submit">Filter</button></form>
+    <?php if ($comments === []): ?><div class="empty-state dashboard-empty"><h3>No comments in this queue.</h3></div><?php else: ?>
+        <div class="comment-moderation-list"><?php foreach ($comments as $comment): ?>
+            <article class="moderation-comment"><div class="comment-meta"><strong><?= h((string) $comment['name']) ?></strong><span><?= h((string) $comment['email']) ?></span><span><?= h(format_date((string) $comment['created_at'])) ?></span><span class="status-pill status-<?= h((string) $comment['status']) ?>"><?= h(ucfirst((string) $comment['status'])) ?></span></div><p class="comment-context">On <a href="<?= h(article_url((string) $comment['slug'])) ?>"><?= h((string) $comment['post_title']) ?></a><?= $comment['parent_id'] ? ' · Reply' : '' ?></p><p><?= nl2br(h((string) $comment['body'])) ?></p><div class="comment-actions">
+                <?php foreach (['approved' => 'Approve', 'rejected' => 'Reject', 'spam' => 'Mark spam'] as $nextStatus => $label): ?><form action="admin-comment-action.php" method="post"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $comment['id'] ?>"><input type="hidden" name="action" value="set_status"><input type="hidden" name="status" value="<?= h($nextStatus) ?>"><button class="icon-action" type="submit"><?= h($label) ?></button></form><?php endforeach; ?>
+                <form action="admin-comment-action.php" method="post" onsubmit="return confirm('Delete this comment and detach its replies?');"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $comment['id'] ?>"><input type="hidden" name="action" value="delete"><button class="icon-action delete-action" type="submit">Delete</button></form>
+            </div></article>
+        <?php endforeach; ?></div>
+    <?php endif; ?>
+</section>
+<?php require __DIR__ . '/includes/footer.php'; ?>
