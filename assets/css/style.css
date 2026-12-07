@@ -879,6 +879,7 @@ body {
 .main-nav > a:not(.nav-write), .nav-link-button { color: var(--muted); }
 .main-nav > a.is-active { color: var(--green); }
 .nav-write { border-radius: 2px; box-shadow: none; }
+.main-nav > a.nav-write:hover, .main-nav > a.nav-write:focus-visible { color: #fff; }
 .theme-toggle {
     display: inline-flex;
     min-height: 38px;
@@ -1054,6 +1055,8 @@ html[data-theme="dark"] .button-dark,
 html[data-theme="dark"] .nav-write { background: var(--green); color: #20251f; }
 html[data-theme="dark"] .button-dark:hover,
 html[data-theme="dark"] .nav-write:hover { background: var(--green-dark); color: #171916; }
+html[data-theme="dark"] .main-nav > a.nav-write:hover,
+html[data-theme="dark"] .main-nav > a.nav-write:focus-visible { color: #171916; }
 html[data-theme="dark"] .button-dark span { color: #554132; }
 html[data-theme="dark"] .button-dark #save-story-label { color: #20251f; }
 html[data-theme="dark"] .button-outline { border-color: var(--line); color: var(--green); }
