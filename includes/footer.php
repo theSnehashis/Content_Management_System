@@ -20,6 +20,39 @@
 </footer>
 <script>
 (() => {
+    const themeToggle = document.querySelector('.theme-toggle');
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+
+    if (themeToggle) {
+        const syncThemeToggle = () => {
+            const isDark = document.documentElement.dataset.theme === 'dark';
+            const nextTheme = isDark ? 'light' : 'dark';
+            const label = `Switch to ${nextTheme} mode`;
+            themeToggle.setAttribute('aria-label', label);
+            themeToggle.setAttribute('title', label);
+            themeToggle.setAttribute('aria-pressed', String(isDark));
+            const visibleLabel = themeToggle.querySelector('.theme-toggle-label');
+            if (visibleLabel) {
+                visibleLabel.textContent = `${isDark ? 'Light' : 'Dark'} mode`;
+            }
+            if (themeColor) {
+                themeColor.content = isDark ? '#171916' : '#f5f3ed';
+            }
+        };
+
+        syncThemeToggle();
+        themeToggle.addEventListener('click', () => {
+            const nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+            document.documentElement.dataset.theme = nextTheme;
+            syncThemeToggle();
+            try {
+                localStorage.setItem('fieldnotes-theme', nextTheme);
+            } catch (error) {
+                // Theme switching still works for this page when storage is unavailable.
+            }
+        });
+    }
+
     const menuToggle = document.querySelector('.mobile-menu-toggle');
     const navigation = document.querySelector('#main-navigation');
     const navShell = document.querySelector('.nav-shell');

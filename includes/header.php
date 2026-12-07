@@ -16,7 +16,7 @@ $notice = take_flash();
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <base href="<?= h(rtrim(APP_BASE_URL, '/') . '/') ?>">
-    <meta name="theme-color" content="#f7f6f2">
+    <meta name="theme-color" content="#f5f3ed">
     <title><?= h($pageTitle) ?> · <?= h($siteName) ?></title>
     <?php if ($faviconPath !== ''): ?><link rel="icon" href="<?= h($faviconPath) ?>"><?php endif; ?>
     <meta name="description" content="<?= h($pageMetaDescription) ?>">
@@ -30,7 +30,17 @@ $notice = take_flash();
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
-    <script>document.documentElement.classList.add('js-enabled');</script>
+    <script>
+        document.documentElement.classList.add('js-enabled');
+        try {
+            const savedTheme = localStorage.getItem('fieldnotes-theme');
+            if (savedTheme === 'dark' || savedTheme === 'light') {
+                document.documentElement.dataset.theme = savedTheme;
+            }
+        } catch (error) {
+            // The page remains usable with the default light theme when storage is unavailable.
+        }
+    </script>
     <link rel="stylesheet" href="assets/css/style.css?v=<?= h($styleVersion) ?>">
 </head>
 <body>
@@ -45,6 +55,10 @@ $notice = take_flash();
         </button>
         <nav class="main-nav" id="main-navigation" aria-label="Main navigation">
             <a class="<?= $activePage === 'home' ? 'is-active' : '' ?>" href="index.php">Stories</a>
+            <button class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false">
+                <span class="theme-toggle-icon" aria-hidden="true">◐</span>
+                <span class="theme-toggle-label">Dark mode</span>
+            </button>
             <?php if ($author !== null): ?>
                 <a class="<?= $activePage === 'dashboard' ? 'is-active' : '' ?>" href="<?= $author['role'] === 'super_admin' ? 'admin.php' : ($author['role'] === 'editor' ? 'editor.php' : 'dashboard.php') ?>">Workspace</a>
                 <?php if ($author['role'] === 'super_admin'): ?><a class="<?= $activePage === 'admin' ? 'is-active' : '' ?>" href="admin.php">Admin</a><?php elseif ($author['role'] === 'editor'): ?><a class="<?= $activePage === 'admin' ? 'is-active' : '' ?>" href="editor.php">Editorial</a><?php endif; ?>
