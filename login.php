@@ -42,15 +42,15 @@ require __DIR__ . '/includes/header.php';
 ?>
 <section class="auth-layout login-layout">
     <div class="auth-intro">
-        <p class="eyebrow"><span class="eyebrow-line"></span>Welcome back</p>
-        <h1>Your next<br><em>story starts here.</em></h1>
-        <p>Pick up where you left off. Your stories, review submissions, and workspace are ready.</p>
+        <p class="eyebrow"><span class="eyebrow-line"></span>The author desk</p>
+        <h1>Pick up<br><em>where you left off.</em></h1>
+        <p>Sign in to find your drafts, submissions, and published work.</p>
         <a class="text-link" href="index.php">Read the journal <span aria-hidden="true">↗</span></a>
     </div>
     <div class="auth-card">
-        <p class="eyebrow">Fieldnotes account</p>
+        <p class="eyebrow">Author account</p>
         <h2>Sign in</h2>
-        <p class="form-intro">Good to have you back.</p>
+        <p class="form-intro">Your writing desk is ready.</p>
         <?php if ($error !== ''): ?><div class="form-errors" role="alert"><?= h($error) ?></div><?php endif; ?>
         <form method="post" action="login.php" class="form-stack">
             <?= csrf_field() ?>

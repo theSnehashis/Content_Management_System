@@ -104,8 +104,6 @@ require __DIR__ . '/includes/header.php';
         </header>
         <?php if (!empty($post['featured_image'])): ?>
             <img class="article-featured-image" src="<?= h((string) $post['featured_image']) ?>" alt="Featured image for <?= h((string) $post['title']) ?>">
-        <?php else: ?>
-            <div class="article-cover story-art story-art-<?= ((int) $post['id'] % 4) + 1 ?>" aria-hidden="true"><span class="story-art-symbol">◌</span><span class="cover-caption">FIELDNOTES &nbsp; / &nbsp; <?= h(strtoupper((string) $post['category_names'])) ?></span></div>
         <?php endif; ?>
         <div class="article-layout">
             <aside class="article-aside">

@@ -1,7 +1,7 @@
 </main>
 <footer class="site-footer">
     <section class="newsletter-footer" id="newsletter">
-        <div><p class="eyebrow">A thoughtful note, occasionally</p><h2>Stay in the know.</h2><p>Get new <?= h(site_setting('site_name', 'Fieldnotes')) ?> stories in your inbox. Confirm by email; unsubscribe whenever you like.</p></div>
+        <div><p class="eyebrow">The Fieldnotes letter</p><h2>Stories, occasionally.</h2><p>New writing and notes from the journal, delivered by email. Confirm your address to join; unsubscribe whenever you like.</p></div>
         <form action="newsletter-subscribe.php" method="post" class="newsletter-form">
             <?= csrf_field() ?>
             <label class="sr-only" for="newsletter-email">Email address</label>
@@ -36,7 +36,7 @@
                 visibleLabel.textContent = `${isDark ? 'Light' : 'Dark'} mode`;
             }
             if (themeColor) {
-                themeColor.content = isDark ? '#171916' : '#f5f3ed';
+                themeColor.content = isDark ? '#1b1a17' : '#f4f0e7';
             }
         };
 

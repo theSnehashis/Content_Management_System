@@ -66,15 +66,15 @@ require __DIR__ . '/includes/header.php';
 ?>
 <section class="auth-layout">
     <div class="auth-intro">
-        <p class="eyebrow"><span class="eyebrow-line"></span>Your words belong here</p>
-        <h1>Make room<br>for <em>good ideas.</em></h1>
-        <p>Join a community of curious writers sharing the things they've noticed, learned, and can't stop thinking about.</p>
-        <div class="auth-note"><span>✳</span><span>Every good story starts with a first draft.</span></div>
+        <p class="eyebrow"><span class="eyebrow-line"></span>For new contributors</p>
+        <h1>Write what<br>you <em>notice.</em></h1>
+        <p>Join the journal as an author. Keep drafts private, then send finished stories to our editors for review.</p>
+        <div class="auth-note"><span>—</span><span>Your drafts stay yours until you submit them.</span></div>
     </div>
     <div class="auth-card">
-        <p class="eyebrow">Create your account</p>
-        <h2>Create your account</h2>
-        <p class="form-intro">A few details, then you're ready to write.</p>
+        <p class="eyebrow">Author account</p>
+        <h2>Join the journal</h2>
+        <p class="form-intro">Start with the details below.</p>
         <?php if ($errors !== []): ?>
             <div class="form-errors" role="alert"><strong>Almost there</strong><ul><?php foreach ($errors as $error): ?><li><?= h($error) ?></li><?php endforeach; ?></ul></div>
         <?php endif; ?>

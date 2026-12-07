@@ -16,7 +16,7 @@ $notice = take_flash();
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <base href="<?= h(rtrim(APP_BASE_URL, '/') . '/') ?>">
-    <meta name="theme-color" content="#f5f3ed">
+    <meta name="theme-color" content="#f4f0e7">
     <title><?= h($pageTitle) ?> · <?= h($siteName) ?></title>
     <?php if ($faviconPath !== ''): ?><link rel="icon" href="<?= h($faviconPath) ?>"><?php endif; ?>
     <meta name="description" content="<?= h($pageMetaDescription) ?>">
@@ -29,7 +29,7 @@ $notice = take_flash();
     <meta name="twitter:description" content="<?= h($pageMetaDescription) ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
     <script>
         document.documentElement.classList.add('js-enabled');
         try {
@@ -38,7 +38,7 @@ $notice = take_flash();
                 document.documentElement.dataset.theme = savedTheme;
                 const themeColor = document.querySelector('meta[name="theme-color"]');
                 if (themeColor) {
-                    themeColor.content = savedTheme === 'dark' ? '#171916' : '#f5f3ed';
+                    themeColor.content = savedTheme === 'dark' ? '#1b1a17' : '#f4f0e7';
                 }
             }
         } catch (error) {

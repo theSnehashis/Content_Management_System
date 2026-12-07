@@ -108,32 +108,33 @@ $pageTitle = 'Stories';
 $activePage = 'home';
 require __DIR__ . '/includes/header.php';
 ?>
-<section class="hero">
+<section class="hero editorial-masthead">
+    <p class="eyebrow masthead-label"><span class="eyebrow-line"></span> Independent journal <span class="masthead-date"><?= h(date('F Y')) ?></span></p>
     <div class="hero-copy">
-        <p class="eyebrow"><span class="eyebrow-line"></span> A journal for the curious</p>
-        <h1>Ideas worth<br><em>spending time with.</em></h1>
-        <p class="hero-description"><?= h(site_setting('site_description', 'An independent journal for curious minds.')) ?></p>
-        <a class="text-link" href="#latest">Explore the journal <span aria-hidden="true">↓</span></a>
+        <h1><?= h(site_setting('site_name', 'Fieldnotes')) ?><span class="masthead-period">.</span></h1>
+        <div class="hero-foot">
+            <p class="hero-description"><?= h(site_setting('site_description', 'An independent journal for curious minds.')) ?></p>
+            <a class="text-link" href="#latest">Browse the stories <span aria-hidden="true">↓</span></a>
+        </div>
     </div>
-    <div class="hero-art" aria-hidden="true"><div class="art-sun"></div><div class="art-shape art-shape-back"></div><div class="art-shape art-shape-front"></div><span class="art-note">VOL. 01&nbsp; · &nbsp;EST. 2025</span><span class="art-vertical">OBSERVE &nbsp;·&nbsp; REFLECT &nbsp;·&nbsp; SHARE</span></div>
 </section>
 
 <?php if ($popularPosts !== []): ?>
     <section class="popular-section">
-        <div class="section-heading"><div><p class="eyebrow">Reader favorites</p><h2>Popular this month</h2></div></div>
+        <div class="section-heading"><div><p class="eyebrow">The reading list</p><h2>Most read</h2></div></div>
         <div class="popular-story-grid"><?php foreach ($popularPosts as $popular): ?><a href="<?= h(article_url((string) $popular['slug'])) ?>" class="popular-story"><span><?= number_format((int) $popular['views']) ?> reads</span><strong><?= h((string) $popular['title']) ?></strong><small><?= h((string) $popular['excerpt']) ?></small></a><?php endforeach; ?></div>
     </section>
 <?php endif; ?>
 <?php if ($featuredPosts !== []): ?>
     <section class="popular-section featured-section">
-        <div class="section-heading"><div><p class="eyebrow">Selected by our editors</p><h2>Featured stories</h2></div></div>
+        <div class="section-heading"><div><p class="eyebrow">From the editors</p><h2>Worth your time</h2></div></div>
         <div class="popular-story-grid"><?php foreach ($featuredPosts as $featured): ?><a href="<?= h(article_url((string) $featured['slug'])) ?>" class="popular-story"><?php if (!empty($featured['featured_image'])): ?><img src="<?= h((string) $featured['featured_image']) ?>" alt="" loading="lazy"><?php endif; ?><span>Editor's pick</span><strong><?= h((string) $featured['title']) ?></strong><small><?= h((string) $featured['excerpt']) ?></small></a><?php endforeach; ?></div>
     </section>
 <?php endif; ?>
 
 <section class="stories-section" id="latest">
     <div class="section-heading">
-        <div><p class="eyebrow">The latest thinking</p><h2><?= $query !== '' ? 'Search results' : 'Stories from the journal' ?></h2></div>
+        <div><p class="eyebrow"><?= $query !== '' ? 'Your search' : 'Fresh from the journal' ?></p><h2><?= $query !== '' ? 'Search results' : 'Latest stories' ?></h2></div>
         <span class="result-count"><?= number_format($totalPosts) ?> <?= $totalPosts === 1 ? 'story' : 'stories' ?></span>
     </div>
     <form class="filter-bar discovery-filter" action="index.php#latest" method="get">
@@ -146,17 +147,18 @@ require __DIR__ . '/includes/header.php';
     </form>
 
     <?php if ($posts === []): ?>
-        <div class="empty-state public-empty"><span class="empty-icon">✳</span><h3><?= $query !== '' || $category !== '' || $tag !== '' || $from !== '' || $to !== '' ? 'No stories found' : 'The first page is still unwritten.' ?></h3><p><?= $query !== '' || $category !== '' || $tag !== '' || $from !== '' || $to !== '' ? 'Try another search or clear the filters.' : 'Our authors are gathering their thoughts. Check back soon, or sign in to write the first story.' ?></p><?php if ($query !== '' || $category !== '' || $tag !== '' || $from !== '' || $to !== ''): ?><a class="text-link" href="index.php#latest">Clear filters <span aria-hidden="true">↗</span></a><?php endif; ?></div>
+        <div class="empty-state public-empty"><span class="empty-icon" aria-hidden="true">—</span><h3><?= $query !== '' || $category !== '' || $tag !== '' || $from !== '' || $to !== '' ? 'Nothing turned up.' : 'The journal is just getting started.' ?></h3><p><?= $query !== '' || $category !== '' || $tag !== '' || $from !== '' || $to !== '' ? 'Try a different search, or clear the filters to see every story.' : 'There are no published stories yet. Come back soon, or sign in to start writing.' ?></p><?php if ($query !== '' || $category !== '' || $tag !== '' || $from !== '' || $to !== ''): ?><a class="text-link" href="index.php#latest">Clear filters <span aria-hidden="true">↗</span></a><?php endif; ?></div>
     <?php else: ?>
         <div class="story-grid">
             <?php foreach ($posts as $index => $post): ?>
                 <?php $wordCount = str_word_count(strip_tags((string) $post['content'])); ?>
-                <article class="story-card">
-                    <a class="story-art story-art-<?= ($index % 4) + 1 ?><?= !empty($post['featured_image']) ? ' has-featured-image' : '' ?>" href="<?= h(article_url((string) $post['slug'])) ?>" aria-label="Read <?= h((string) $post['title']) ?>">
-                        <?php if (!empty($post['featured_image'])): ?><img src="<?= h((string) $post['featured_image']) ?>" alt="" loading="lazy"><?php endif; ?>
-                        <span class="story-art-number"><?= str_pad((string) ($offset + $index + 1), 2, '0', STR_PAD_LEFT) ?></span><span class="story-art-symbol" aria-hidden="true"><?= ['◌', '✳', '⌁', '◍'][$index % 4] ?></span><span class="story-art-category"><?= h((string) $post['category_names']) ?></span>
-                    </a>
-                    <div class="story-card-body"><div class="story-meta"><span><?= h((string) $post['category_names']) ?></span><span class="meta-dot">·</span><time><?= h(format_date((string) $post['published_at'])) ?></time></div><h3><a href="<?= h(article_url((string) $post['slug'])) ?>"><?= h((string) $post['title']) ?></a></h3><p><?= h((string) $post['excerpt']) ?></p>
+                <article class="story-card<?= !empty($post['featured_image']) ? ' has-image' : '' ?>">
+                    <?php if (!empty($post['featured_image'])): ?>
+                        <a class="story-art has-featured-image" href="<?= h(article_url((string) $post['slug'])) ?>" aria-label="Read <?= h((string) $post['title']) ?>">
+                            <img src="<?= h((string) $post['featured_image']) ?>" alt="" loading="lazy">
+                        </a>
+                    <?php endif; ?>
+                    <div class="story-card-body"><div class="story-meta"><span class="story-index">No. <?= str_pad((string) ($offset + $index + 1), 2, '0', STR_PAD_LEFT) ?></span><span><?= h((string) $post['category_names']) ?></span><time><?= h(format_date((string) $post['published_at'])) ?></time></div><h3><a href="<?= h(article_url((string) $post['slug'])) ?>"><?= h((string) $post['title']) ?></a></h3><p><?= h((string) $post['excerpt']) ?></p>
                         <?php if ($post['tag_names']): ?><p class="story-tag-list"><?php foreach (explode(', ', (string) $post['tag_names']) as $tagName): ?><span><?= h($tagName) ?></span><?php endforeach; ?></p><?php endif; ?>
                         <div class="story-byline"><span class="author-avatar"><?= h(strtoupper(substr((string) $post['author_name'], 0, 1))) ?></span><span><?= h((string) $post['author_name']) ?></span><span class="reading-time"><?= max(1, (int) ceil($wordCount / 220)) ?> min read</span></div>
                     </div>
