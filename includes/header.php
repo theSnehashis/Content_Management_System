@@ -36,9 +36,15 @@ $notice = take_flash();
             const savedTheme = localStorage.getItem('fieldnotes-theme');
             if (savedTheme === 'dark' || savedTheme === 'light') {
                 document.documentElement.dataset.theme = savedTheme;
+                const themeColor = document.querySelector('meta[name="theme-color"]');
+                if (themeColor) {
+                    themeColor.content = savedTheme === 'dark' ? '#171916' : '#f5f3ed';
+                }
             }
         } catch (error) {
-            // The page remains usable with the default light theme when storage is unavailable.
+            if (!(error instanceof DOMException) || error.name !== 'SecurityError') {
+                throw error;
+            }
         }
     </script>
     <link rel="stylesheet" href="assets/css/style.css?v=<?= h($styleVersion) ?>">

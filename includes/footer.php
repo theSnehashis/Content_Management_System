@@ -48,7 +48,9 @@
             try {
                 localStorage.setItem('fieldnotes-theme', nextTheme);
             } catch (error) {
-                // Theme switching still works for this page when storage is unavailable.
+                if (!(error instanceof DOMException) || !['SecurityError', 'QuotaExceededError'].includes(error.name)) {
+                    throw error;
+                }
             }
         });
     }

@@ -80,7 +80,8 @@ Keep the backup directory restricted to trusted operating-system accounts, copy 
 - Website branding/contact settings, administrative activity trail, analytics CSV export, newsletter double opt-in, and CLI database backup/recovery.
 - Admin role is assigned explicitly in MySQL; public registration cannot grant administrator access.
 - Prepared SQL statements, HTML output escaping, CSRF checks, and ownership checks.
-- Responsive layout for mobile, tablet, and desktop.
+- Shared editorial styling across public and workspace pages, with a saved light/dark theme preference and reduced-motion-aware transitions.
+- Responsive layouts for mobile, tablet, and desktop.
 
 ### Scheduled publishing
 
