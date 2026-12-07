@@ -36,7 +36,7 @@
                 visibleLabel.textContent = `${isDark ? 'Light' : 'Dark'} mode`;
             }
             if (themeColor) {
-                themeColor.content = isDark ? '#1b1a17' : '#f4f0e7';
+                themeColor.content = isDark ? '#151816' : '#f6f5f1';
             }
         };
 
