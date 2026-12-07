@@ -15,7 +15,11 @@ if (!$commentId || $commentId < 1 || !in_array($action, ['set_status', 'delete']
 }
 $connection = db();
 $find = $connection->prepare(
-    'SELECT c.status, p.author_id, p.slug, p.title FROM comments c JOIN posts p ON p.id = c.post_id WHERE c.id = :id LIMIT 1'
+    'SELECT c.status, c.parent_id, c.user_id, p.author_id, p.slug, p.title,
+        parent.user_id AS parent_user_id
+     FROM comments c JOIN posts p ON p.id = c.post_id
+     LEFT JOIN comments parent ON parent.id = c.parent_id
+     WHERE c.id = :id LIMIT 1'
 );
 $find->execute(['id' => $commentId]);
 $comment = $find->fetch();
@@ -40,7 +44,43 @@ if ($action === 'delete') {
     $update = $connection->prepare('UPDATE comments SET status = :status WHERE id = :id');
     $update->execute(['status' => $status, 'id' => $commentId]);
     if ($status === 'approved') {
-        notify_user($connection, (int) $comment['author_id'], 'comment_approved', 'A comment on your story was approved: ' . excerpt((string) $comment['title'], 150), article_url((string) $comment['slug']) . '#comments');
+        if (!empty($comment['user_id'])) {
+            notify_user(
+                $connection,
+                (int) $comment['user_id'],
+                'comment_approved',
+                'Your comment was approved on: ' . excerpt((string) $comment['title'], 140),
+                article_url((string) $comment['slug']) . '#comments'
+            );
+        }
+        if ((int) $comment['author_id'] !== (int) ($comment['user_id'] ?? 0)) {
+            notify_user(
+                $connection,
+                (int) $comment['author_id'],
+                'comment_approved',
+                'A comment on your story was approved: ' . excerpt((string) $comment['title'], 140),
+                article_url((string) $comment['slug']) . '#comments'
+            );
+        }
+        if (!empty($comment['parent_user_id'])
+            && (int) $comment['parent_user_id'] !== (int) $comment['author_id']
+            && (int) $comment['parent_user_id'] !== (int) $comment['user_id']) {
+            notify_user(
+                $connection,
+                (int) $comment['parent_user_id'],
+                'comment_reply_approved',
+                'A reply to your comment was approved on: ' . excerpt((string) $comment['title'], 140),
+                article_url((string) $comment['slug']) . '#comments'
+            );
+        }
+    } elseif ($status === 'rejected' && !empty($comment['user_id'])) {
+        notify_user(
+            $connection,
+            (int) $comment['user_id'],
+            'comment_rejected',
+            'Your comment was not approved for publication.',
+            article_url((string) $comment['slug']) . '#comments'
+        );
     }
     log_activity($connection, (int) current_author()['id'], 'comment_' . $status, 'comment', $commentId);
     $connection->commit();

@@ -6,6 +6,7 @@ $pageMetaDescription = $pageMetaDescription ?? site_setting('site_description', 
 $socialImage = $socialImage ?? '';
 $logoPath = site_setting('logo_path');
 $faviconPath = site_setting('favicon_path');
+$styleVersion = (string) filemtime(__DIR__ . '/../assets/css/style.css');
 $author = current_author();
 $notice = take_flash();
 ?>
@@ -29,7 +30,8 @@ $notice = take_flash();
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/style.css">
+    <script>document.documentElement.classList.add('js-enabled');</script>
+    <link rel="stylesheet" href="assets/css/style.css?v=<?= h($styleVersion) ?>">
 </head>
 <body>
 <header class="site-header">
@@ -38,7 +40,10 @@ $notice = take_flash();
             <?php if ($logoPath !== ''): ?><img class="brand-logo" src="<?= h($logoPath) ?>" alt=""><?php else: ?><span class="brand-mark">f.</span><?php endif; ?>
             <span><?= h($siteName) ?><span class="brand-period">.</span></span>
         </a>
-        <nav class="main-nav" aria-label="Main navigation">
+        <button class="mobile-menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="main-navigation">
+            <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+        </button>
+        <nav class="main-nav" id="main-navigation" aria-label="Main navigation">
             <a class="<?= $activePage === 'home' ? 'is-active' : '' ?>" href="index.php">Stories</a>
             <?php if ($author !== null): ?>
                 <a class="<?= $activePage === 'dashboard' ? 'is-active' : '' ?>" href="<?= $author['role'] === 'super_admin' ? 'admin.php' : ($author['role'] === 'editor' ? 'editor.php' : 'dashboard.php') ?>">Workspace</a>

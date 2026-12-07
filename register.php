@@ -32,14 +32,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($check->fetch()) {
             $errors[] = 'An account with that email already exists. Try signing in instead.';
         } else {
-            $insert = db()->prepare('INSERT INTO authors (name, email, password_hash) VALUES (:name, :email, :password_hash)');
-            $insert->execute([
-                'name' => $name,
-                'email' => $email,
-                'password_hash' => password_hash($password, PASSWORD_DEFAULT),
-            ]);
+            $connection = db();
+            $connection->beginTransaction();
+            try {
+                $insert = $connection->prepare('INSERT INTO authors (name, email, password_hash) VALUES (:name, :email, :password_hash)');
+                $insert->execute([
+                    'name' => $name,
+                    'email' => $email,
+                    'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+                ]);
+                $newAuthorId = (int) $connection->lastInsertId();
+                log_activity($connection, $newAuthorId, 'user_registered', 'user', $newAuthorId);
+                $connection->commit();
+            } catch (Throwable $exception) {
+                if ($connection->inTransaction()) {
+                    $connection->rollBack();
+                }
+                throw $exception;
+            }
             session_regenerate_id(true);
-            $_SESSION['author_id'] = (int) db()->lastInsertId();
+            unset($_SESSION['csrf_token']);
+            $_SESSION['author_id'] = $newAuthorId;
             $_SESSION['author_name'] = $name;
             $_SESSION['author_role'] = 'author';
             flash('success', 'Your author account is ready. You can save drafts or submit stories for review.');

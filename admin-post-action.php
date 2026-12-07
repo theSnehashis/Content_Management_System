@@ -10,7 +10,7 @@ verify_csrf();
 
 $postId = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
 $action = (string) ($_POST['action'] ?? '');
-if (!$postId || !in_array($action, ['set_status', 'trash', 'restore', 'purge'], true)) {
+if (!$postId || !in_array($action, ['set_status', 'set_featured', 'trash', 'restore', 'purge'], true)) {
     flash('error', 'That story action is invalid. Please try again.');
     redirect('admin-posts.php');
 }
@@ -24,7 +24,20 @@ if (!$post) {
 }
 
 $connection = db();
-if ($action === 'purge') {
+if ($action === 'set_featured') {
+    if ($post['status'] !== 'published') {
+        flash('error', 'Only published stories can be featured.');
+        redirect('admin-posts.php');
+    }
+    $isFeatured = (int) $post['is_featured'] === 0;
+    $connection->beginTransaction();
+    record_post_revision($connection, $post, (int) current_author()['id']);
+    $update = $connection->prepare('UPDATE posts SET is_featured = :is_featured WHERE id = :id');
+    $update->execute(['is_featured' => (int) $isFeatured, 'id' => $postId]);
+    log_activity($connection, (int) current_author()['id'], $isFeatured ? 'post_featured' : 'post_unfeatured', 'post', $postId);
+    $connection->commit();
+    flash('success', $isFeatured ? 'The story is featured on the homepage.' : 'The story was removed from featured stories.');
+} elseif ($action === 'purge') {
     if ($post['status'] !== 'trash') {
         flash('error', 'Move the story to Trash before permanently deleting it.');
         redirect('admin-posts.php');
@@ -80,13 +93,16 @@ if ($action === 'purge') {
         'status' => $newStatus, 'published_at' => $publishedAt,
         'scheduled_at' => $newStatus === 'scheduled' ? $post['scheduled_at'] : null, 'id' => $postId,
     ]);
+    $wasRejected = $newStatus === 'draft' && $post['status'] === 'pending';
     $noticeMessage = $newStatus === 'published'
         ? 'An editor published your story.'
-        : ($newStatus === 'pending' ? 'Your story was returned to editorial review.' : 'An editor changed your story publishing status.');
+        : ($wasRejected
+            ? 'An editor requested changes to your submitted story.'
+            : ($newStatus === 'pending' ? 'Your story was returned to editorial review.' : 'An editor changed your story publishing status.'));
     notify_user(
         $connection,
         (int) $post['author_id'],
-        $newStatus === 'published' ? 'article_published' : 'article_status_changed',
+        $newStatus === 'published' ? 'article_published' : ($wasRejected ? 'article_rejected' : 'article_status_changed'),
         $noticeMessage,
         $newStatus === 'published' ? article_url((string) $post['slug']) : 'post-edit.php?id=' . $postId
     );

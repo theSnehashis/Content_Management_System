@@ -25,6 +25,7 @@ if ($action === 'save_category') {
         'SELECT id FROM categories WHERE name = :name' . ($id !== false && $id > 0 ? ' AND id <> :id' : '') . ' LIMIT 1'
     );
     $nameParams = ['name' => $name];
+    $connection->beginTransaction();
     if ($id !== false && $id > 0) {
         $nameParams['id'] = $id;
     }
@@ -81,6 +82,7 @@ if ($action === 'save_category') {
         $categoryId = (int) $connection->lastInsertId();
     }
     log_activity($connection, (int) current_author()['id'], 'category_saved', 'category', $categoryId, ['name' => $name]);
+    $connection->commit();
     flash('success', 'Category saved.');
 } elseif ($action === 'delete_category') {
     $id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT);
@@ -124,6 +126,7 @@ if ($action === 'save_category') {
         'SELECT id FROM tags WHERE name = :name' . ($id !== false && $id > 0 ? ' AND id <> :id' : '') . ' LIMIT 1'
     );
     $nameParams = ['name' => $name];
+    $connection->beginTransaction();
     if ($id !== false && $id > 0) {
         $nameParams['id'] = $id;
     }
@@ -158,6 +161,7 @@ if ($action === 'save_category') {
         $tagId = (int) $connection->lastInsertId();
     }
     log_activity($connection, (int) current_author()['id'], 'tag_saved', 'tag', $tagId, ['name' => $name]);
+    $connection->commit();
     flash('success', 'Tag saved.');
 } elseif ($action === 'delete_tag') {
     $id = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT);
@@ -165,9 +169,16 @@ if ($action === 'save_category') {
         flash('error', 'Choose a tag to delete.');
         redirect('admin-taxonomy.php');
     }
+    $connection->beginTransaction();
     $delete = $connection->prepare('DELETE FROM tags WHERE id = :id');
     $delete->execute(['id' => $id]);
+    if ($delete->rowCount() !== 1) {
+        $connection->rollBack();
+        flash('error', 'That tag no longer exists.');
+        redirect('admin-taxonomy.php');
+    }
     log_activity($connection, (int) current_author()['id'], 'tag_deleted', 'tag', (int) $id);
+    $connection->commit();
     flash('success', 'Tag deleted.');
 } else {
     flash('error', 'That taxonomy action is not supported.');

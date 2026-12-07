@@ -14,6 +14,6 @@ if ($output === false) {
 }
 fputcsv($output, ['email', 'status', 'created_at', 'confirmed_at']);
 foreach ($subscribers as $subscriber) {
-    fputcsv($output, array_values($subscriber));
+    fputcsv($output, array_map('csv_safe_cell', array_values($subscriber)), ',', '"', '');
 }
 fclose($output);

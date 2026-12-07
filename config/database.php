@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 
-const DB_HOST = '127.0.0.1';
-const DB_NAME = 'cms_blog';
-const DB_USER = 'root';
-const DB_PASS = '';
+define('DB_HOST', (string) (getenv('DB_HOST') ?: '127.0.0.1'));
+define('DB_NAME', (string) (getenv('DB_NAME') ?: 'cms_blog'));
+define('DB_USER', (string) (getenv('DB_USER') ?: 'root'));
+define('DB_PASS', (string) (getenv('DB_PASS') ?: ''));
 
 function db(): PDO
 {

@@ -50,6 +50,7 @@ $seoTitle = (string) ($post['seo_title'] ?? '');
 $metaDescription = (string) ($post['meta_description'] ?? '');
 $scheduledInput = !empty($post['scheduled_at']) ? date('Y-m-d\TH:i', strtotime((string) $post['scheduled_at'])) : '';
 $status = (string) ($post['status'] ?? 'draft');
+$isFeatured = !empty($post['is_featured']);
 if ($post !== null) {
     $selectedCategories = db()->prepare('SELECT category_id FROM post_categories WHERE post_id = :post_id');
     $selectedCategories->execute(['post_id' => $postId]);
@@ -88,6 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $metaDescription = trim((string) ($_POST['meta_description'] ?? ''));
     $scheduledInput = trim((string) ($_POST['scheduled_at'] ?? ''));
     $status = (string) ($_POST['status'] ?? 'draft');
+    $isFeatured = $editorialAccess ? isset($_POST['is_featured']) : !empty($post['is_featured']);
     $removeFeaturedImage = isset($_POST['remove_featured_image']);
     $featuredMediaId = trim((string) ($_POST['featured_media_id'] ?? ''));
     if ($removeFeaturedImage) {
@@ -255,14 +257,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $connection->beginTransaction();
         if ($postId === null) {
             $save = $connection->prepare(
-                'INSERT INTO posts (author_id, title, slug, excerpt, content, content_format, category, status,
+                'INSERT INTO posts (author_id, title, slug, excerpt, content, content_format, category, status, is_featured,
                     featured_image, seo_title, meta_description, scheduled_at, published_at)
-                 VALUES (:author_id, :title, :slug, :excerpt, :content, :content_format, :category, :status,
+                 VALUES (:author_id, :title, :slug, :excerpt, :content, :content_format, :category, :status, :is_featured,
                     :featured_image, :seo_title, :meta_description, :scheduled_at, :published_at)'
             );
             $save->execute([
                 'author_id' => $author['id'], 'title' => $title, 'slug' => $slug, 'excerpt' => $excerptText,
                 'content' => $content, 'content_format' => $contentFormat, 'category' => $category, 'status' => $status,
+                'is_featured' => (int) $isFeatured,
                 'featured_image' => $featuredImage, 'seo_title' => $seoTitle, 'meta_description' => $metaDescription,
                 'scheduled_at' => $scheduledAt, 'published_at' => $publishedAt,
             ]);
@@ -271,12 +274,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             record_post_revision($connection, $post, (int) $author['id']);
 
             $updateSql = 'UPDATE posts SET title = :title, slug = :slug, excerpt = :excerpt, content = :content,
-                    content_format = :content_format, category = :category, status = :status, published_at = :published_at,
+                    content_format = :content_format, category = :category, status = :status, is_featured = :is_featured,
+                    published_at = :published_at,
                     featured_image = :featured_image, seo_title = :seo_title, meta_description = :meta_description,
                     scheduled_at = :scheduled_at WHERE id = :id';
             $updateParams = [
                 'title' => $title, 'slug' => $slug, 'excerpt' => $excerptText, 'content' => $content,
                 'content_format' => $contentFormat, 'category' => $category, 'status' => $status,
+                'is_featured' => (int) $isFeatured,
                 'published_at' => $publishedAt, 'featured_image' => $featuredImage, 'seo_title' => $seoTitle,
                 'meta_description' => $metaDescription, 'scheduled_at' => $scheduledAt, 'id' => $postId,
             ];
@@ -319,6 +324,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             notify_user($connection, $postAuthorId, 'article_published', 'Your story is now published.', article_url($slug));
         } elseif ($status === 'scheduled' && $previousStatus !== 'scheduled') {
             notify_user($connection, $postAuthorId, 'article_scheduled', 'Your story has been scheduled.', 'admin-posts.php?status=scheduled');
+        } elseif ($editorialAccess && $status === 'draft' && $previousStatus === 'pending') {
+            notify_user($connection, $postAuthorId, 'article_rejected', 'An editor requested changes to your submitted story.', 'dashboard.php');
         }
         log_activity(
             $connection,
@@ -428,6 +435,7 @@ require __DIR__ . '/includes/header.php';
             </div>
             <div class="editor-panel publish-panel">
                 <p class="eyebrow">Ready to share?</p>
+                <?php if ($editorialAccess): ?><label class="checkbox-label"><input type="checkbox" name="is_featured" value="1" <?= $isFeatured ? 'checked' : '' ?>> Feature this story on the homepage</label><?php endif; ?>
                 <?php if (!$editorialAccess && $post !== null && $post['status'] === 'published'): ?><p class="review-notice">Saving changes submits the story for review, keeping it private until an editor approves it.</p><?php endif; ?>
                 <label class="editor-label">Publishing status
                     <select name="status">

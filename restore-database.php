@@ -7,9 +7,12 @@ if (PHP_SAPI !== 'cli') {
 require_once __DIR__ . '/config/database.php';
 
 $filename = $argv[1] ?? '';
-$confirmation = $argv[2] ?? '';
-if (!preg_match('/^cms_blog-\d{8}-\d{6}-[a-f0-9]{8}\.sql$/', $filename) || $confirmation !== '--confirm-replace-cms-blog') {
-    fwrite(STDERR, "Usage: php restore-database.php <backup-filename.sql> --confirm-replace-cms-blog\n");
+$targetDatabase = $argv[2] ?? DB_NAME;
+$confirmation = $argv[3] ?? '';
+if (!preg_match('/^cms_blog-\d{8}-\d{6}-[a-f0-9]{8}\.sql$/', $filename)
+    || !preg_match('/^[A-Za-z0-9_]{1,64}$/', $targetDatabase)
+    || $confirmation !== '--confirm-restore=' . $targetDatabase) {
+    fwrite(STDERR, "Usage: php restore-database.php <backup-filename.sql> [target-database] --confirm-restore=<target-database>\n");
     exit(2);
 }
 $xamppRoot = dirname(PHP_BINARY, 2);
@@ -23,7 +26,7 @@ $mysqlTool = realpath($xamppRoot . DIRECTORY_SEPARATOR . 'mysql' . DIRECTORY_SEP
 if ($mysqlTool === false) {
     throw new RuntimeException('mysql.exe was not found in the XAMPP MySQL installation.');
 }
-$command = [$mysqlTool, '--default-character-set=utf8mb4', '--host=' . DB_HOST, '--user=' . DB_USER];
+$command = [$mysqlTool, '--default-character-set=utf8mb4', '--host=' . DB_HOST, '--user=' . DB_USER, $targetDatabase];
 $environment = [
     'SystemRoot' => getenv('SystemRoot') ?: 'C:\\Windows',
     'PATH' => getenv('PATH') ?: '',
@@ -47,4 +50,4 @@ $exitCode = proc_close($process);
 if ($exitCode !== 0) {
     throw new RuntimeException('Database restore failed: ' . trim((string) $errorOutput));
 }
-fwrite(STDOUT, "Database restored from $filename\n" . (string) $output);
+fwrite(STDOUT, "Database restored from $filename into $targetDatabase\n" . (string) $output);

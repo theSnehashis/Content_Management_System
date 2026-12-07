@@ -7,7 +7,7 @@ A responsive editorial blog and author CMS built for PHP, MySQL, and XAMPP. Anyo
 1. Copy this folder into `C:\xampp\htdocs\cms_blog` if it is not already there.
 2. Open the XAMPP Control Panel and start **Apache** and **MySQL**.
 3. Visit `http://localhost/phpmyadmin`, choose **Import**, select this project's `database.sql`, and run the import. The script creates the `cms_blog` database and its tables.
-4. If your local MySQL credentials differ from the XAMPP defaults, update `DB_HOST`, `DB_NAME`, `DB_USER`, and `DB_PASS` in `config/database.php`.
+4. If your local MySQL credentials differ from the XAMPP defaults, set the `DB_HOST`, `DB_NAME`, `DB_USER`, and `DB_PASS` environment variables for Apache and PHP. Defaults are provided in `config/database.php` for XAMPP.
 5. Open `http://localhost/cms_blog/` and use **Become an author** to create your author account.
 
 ### Set up an administrator
@@ -32,9 +32,9 @@ C:\xampp\php\php.exe C:\xampp\htdocs\cms_blog\upgrade_newsletter.php
 C:\xampp\php\php.exe C:\xampp\htdocs\cms_blog\upgrade_operations.php
 ```
 
-The operations migration also indexes existing top-level featured-image uploads in the media library. New installations should import `database.sql` only; do not rerun legacy SQL migrations unnecessarily.
+The operations migration also adds the featured-story flag and index, and indexes existing top-level featured-image uploads in the media library. New installations should import `database.sql` only; do not rerun legacy SQL migrations unnecessarily.
 
-Password reset and newsletter confirmation links use PHP `mail()`. Configure a working SMTP/sendmail transport in XAMPP and set `APP_BASE_URL` and `MAIL_FROM` in `config/app.php` before using password recovery or newsletter subscriptions. Successful local form submission does not guarantee delivery; verify the SMTP transport.
+Password reset and newsletter confirmation links use PHP `mail()`. Configure a working SMTP/sendmail transport in XAMPP and set the `APP_BASE_URL` and `MAIL_FROM` environment variables for Apache and PHP before using password recovery or newsletter subscriptions. Defaults are provided in `config/app.php`. Successful local form submission does not guarantee delivery; verify the SMTP transport.
 
 ### Database backup and restore
 
@@ -47,7 +47,14 @@ C:\xampp\php\php.exe C:\xampp\htdocs\cms_blog\backup-database.php
 Restore only after confirming the selected backup is correct; restoring replaces matching database tables and can discard newer data:
 
 ```powershell
-C:\xampp\php\php.exe C:\xampp\htdocs\cms_blog\restore-database.php cms_blog-YYYYMMDD-HHMMSS-xxxxxxxx.sql --confirm-replace-cms-blog
+C:\xampp\php\php.exe C:\xampp\htdocs\cms_blog\restore-database.php cms_blog-YYYYMMDD-HHMMSS-xxxxxxxx.sql cms_blog --confirm-restore=cms_blog
+```
+
+The optional target database must already exist and defaults to `cms_blog`. To verify recovery without overwriting production data, create an empty staging schema and supply its name as the second argument; the confirmation value must exactly match that target:
+
+```powershell
+C:\xampp\mysql\bin\mysql.exe -uroot -e "CREATE DATABASE cms_blog_restore_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+C:\xampp\php\php.exe C:\xampp\htdocs\cms_blog\restore-database.php cms_blog-YYYYMMDD-HHMMSS-xxxxxxxx.sql cms_blog_restore_test --confirm-restore=cms_blog_restore_test
 ```
 
 Keep the backup directory restricted to trusted operating-system accounts, copy backups to an independent secure location, and periodically test recovery against a separate test database. The tool requires the XAMPP `mysqldump.exe` and `mysql.exe` utilities and configured database credentials.
@@ -62,6 +69,7 @@ Keep the backup directory restricted to trusted operating-system accounts, copy 
 - Private author studio with draft/review/published status, post counts, and post management.
 - Authors can create and edit their own drafts, submit work for approval, and delete their own stories.
 - Editors and super-administrators can publish or unpublish stories; the public journal displays published stories only.
+- Editors and super-administrators can feature published stories from the story editor or management list; featured selections appear on the public homepage and are included in revision restores.
 - Story editor includes a basic rich-text toolbar with server-side HTML allow-list sanitization, private preview, SEO title/description, and validated featured-image uploads.
 - Editors can schedule publishing, review previous content revisions, restore versions, and move stories to Trash and restore them.
 - Admins can create, edit, nest, and delete categories and tags. Authors can assign multiple managed categories/tags, while visitors can filter by taxonomy and publication date.
@@ -82,5 +90,14 @@ Scheduled stories are published by `cron/publish-scheduled.php`; the public site
 
 - PHP 8.1+ with PDO MySQL, DOM, and Fileinfo extensions enabled.
 - MySQL 5.7+ or MariaDB 10.4+.
+
+### Local quality checks
+
+Run the PHP syntax and focused CSV-formula-safety checks from PowerShell:
+
+```powershell
+Get-ChildItem C:\xampp\htdocs\cms_blog -Filter *.php -Recurse | ForEach-Object { C:\xampp\php\php.exe -l $_.FullName }
+C:\xampp\php\php.exe C:\xampp\htdocs\cms_blog\tests\quality-gates.php
+```
 
 This project is an actively developed application, not a certified or independently audited commercial release. Before public deployment, configure HTTPS and SMTP, use least-privilege database credentials, protect application configuration and backups, and perform security, accessibility, load, privacy, and recovery testing in the intended hosting environment.

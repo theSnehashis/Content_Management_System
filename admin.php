@@ -25,6 +25,16 @@ $recentActivities = db()->query(
      FROM activity_logs l LEFT JOIN authors a ON a.id = l.actor_id
      ORDER BY l.created_at DESC LIMIT 8'
 )->fetchAll();
+$popularStories = db()->query(
+    "SELECT p.id, p.title, p.slug, COUNT(DISTINCT v.id) AS views, COUNT(DISTINCT c.id) AS comments
+     FROM posts p
+     LEFT JOIN post_views v ON v.post_id = p.id AND v.viewed_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+     LEFT JOIN comments c ON c.post_id = p.id AND c.status = 'approved'
+     WHERE p.status = 'published' AND p.published_at <= NOW()
+     GROUP BY p.id
+     ORDER BY views DESC, comments DESC, p.published_at DESC
+     LIMIT 5"
+)->fetchAll();
 
 $pageTitle = 'Admin dashboard';
 $activePage = 'admin';
@@ -90,5 +100,7 @@ require __DIR__ . '/includes/header.php';
     <?php endif; ?>
     <div class="dashboard-list-heading"><div><p class="eyebrow">Audit trail</p><h2>Recent activity</h2></div><a class="text-link" href="admin-activity.php">Full activity log ↗</a></div>
     <?php if ($recentActivities !== []): ?><div class="post-table-wrap"><table class="post-table"><thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Details</th></tr></thead><tbody><?php foreach ($recentActivities as $activity): ?><tr><td class="table-date"><?= h(format_date((string) $activity['created_at'])) ?></td><td><?= h((string) ($activity['actor_name'] ?? 'Deleted user')) ?></td><td><?= h(str_replace('_', ' ', (string) $activity['action'])) ?></td><td><?= h((string) $activity['entity_type']) ?> · <?= h((string) $activity['details']) ?></td></tr><?php endforeach; ?></tbody></table></div><?php else: ?><div class="empty-state dashboard-empty"><p>Important account and editorial actions will appear here.</p></div><?php endif; ?>
+    <div class="dashboard-list-heading"><div><p class="eyebrow">Reader engagement</p><h2>Popular stories</h2></div><a class="text-link" href="admin-analytics.php">View analytics ↗</a></div>
+    <?php if ($popularStories !== []): ?><div class="post-table-wrap"><table class="post-table"><thead><tr><th>Story</th><th>30-day views</th><th>Approved comments</th></tr></thead><tbody><?php foreach ($popularStories as $popularStory): ?><tr><td><a href="<?= h(article_url((string) $popularStory['slug'])) ?>"><?= h((string) $popularStory['title']) ?></a></td><td><?= number_format((int) $popularStory['views']) ?></td><td><?= number_format((int) $popularStory['comments']) ?></td></tr><?php endforeach; ?></tbody></table></div><?php else: ?><div class="empty-state dashboard-empty"><p>Published stories and readership will appear here.</p></div><?php endif; ?>
 </section>
 <?php require __DIR__ . '/includes/footer.php'; ?>

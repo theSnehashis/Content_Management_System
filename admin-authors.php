@@ -4,15 +4,33 @@ require_once __DIR__ . '/includes/bootstrap.php';
 
 require_admin();
 $query = trim((string) ($_GET['q'] ?? ''));
+$roleFilter = (string) ($_GET['role'] ?? '');
+$statusFilter = (string) ($_GET['status'] ?? '');
+$roles = ['super_admin', 'editor', 'author', 'reader'];
+if (!in_array($roleFilter, $roles, true)) {
+    $roleFilter = '';
+}
+if (!in_array($statusFilter, ['active', 'inactive'], true)) {
+    $statusFilter = '';
+}
 $page = max(1, (int) ($_GET['page'] ?? 1));
 $perPage = 15;
 $parameters = [];
-$where = '';
+$conditions = [];
 if ($query !== '') {
-    $where = ' WHERE a.name LIKE :name_query OR a.email LIKE :email_query';
+    $conditions[] = '(a.name LIKE :name_query OR a.email LIKE :email_query)';
     $searchValue = '%' . $query . '%';
     $parameters = ['name_query' => $searchValue, 'email_query' => $searchValue];
 }
+$conditions[] = $roleFilter === '' ? '1 = 1' : 'a.role = :role_filter';
+if ($roleFilter !== '') {
+    $parameters['role_filter'] = $roleFilter;
+}
+$conditions[] = $statusFilter === '' ? '1 = 1' : 'a.is_active = :active_filter';
+if ($statusFilter !== '') {
+    $parameters['active_filter'] = $statusFilter === 'active' ? 1 : 0;
+}
+$where = ' WHERE ' . implode(' AND ', $conditions);
 $count = db()->prepare("SELECT COUNT(*) FROM authors a$where");
 $count->execute($parameters);
 $totalAuthors = (int) $count->fetchColumn();
@@ -45,7 +63,9 @@ require __DIR__ . '/includes/header.php';
     <p><a class="button button-dark" href="admin-user-edit.php">Create user <span aria-hidden="true">↗</span></a></p>
     <form class="admin-filter-bar author-filter-bar" action="admin-authors.php" method="get">
         <label class="search-field"><span class="sr-only">Search users</span><span class="search-icon" aria-hidden="true">⌕</span><input type="search" name="q" value="<?= h($query) ?>" placeholder="Search name or email…"></label>
-        <button class="button button-dark" type="submit">Search <span aria-hidden="true">↗</span></button>
+        <label>Role<select name="role"><option value="">All roles</option><?php foreach ($roles as $option): ?><option value="<?= h($option) ?>" <?= $roleFilter === $option ? 'selected' : '' ?>><?= h(ucwords(str_replace('_', ' ', $option))) ?></option><?php endforeach; ?></select></label>
+        <label>Account<select name="status"><option value="">All accounts</option><option value="active" <?= $statusFilter === 'active' ? 'selected' : '' ?>>Active</option><option value="inactive" <?= $statusFilter === 'inactive' ? 'selected' : '' ?>>Inactive</option></select></label>
+        <button class="button button-dark" type="submit">Filter users <span aria-hidden="true">↗</span></button>
     </form>
     <?php if ($authors === []): ?>
         <div class="empty-state dashboard-empty"><span class="empty-icon">♙</span><h3>No users found.</h3><p>Try a different name or email address.</p></div>
@@ -99,9 +119,9 @@ require __DIR__ . '/includes/header.php';
         </div>
         <?php if ($totalPages > 1): ?>
             <nav class="pagination" aria-label="Author pages">
-                <?php if ($page > 1): ?><a href="?q=<?= urlencode($query) ?>&amp;page=<?= $page - 1 ?>">← Previous</a><?php endif; ?>
+                <?php if ($page > 1): ?><a href="?<?= h(http_build_query(['q' => $query, 'role' => $roleFilter, 'status' => $statusFilter, 'page' => $page - 1])) ?>">← Previous</a><?php endif; ?>
                 <span>Page <?= $page ?> of <?= $totalPages ?></span>
-                <?php if ($page < $totalPages): ?><a href="?q=<?= urlencode($query) ?>&amp;page=<?= $page + 1 ?>">Next →</a><?php endif; ?>
+                <?php if ($page < $totalPages): ?><a href="?<?= h(http_build_query(['q' => $query, 'role' => $roleFilter, 'status' => $statusFilter, 'page' => $page + 1])) ?>">Next →</a><?php endif; ?>
             </nav>
         <?php endif; ?>
     <?php endif; ?>

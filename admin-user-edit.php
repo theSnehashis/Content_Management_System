@@ -67,23 +67,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($duplicate->fetch()) {
             $errors[] = 'That email address already belongs to another account.';
         } elseif ($userId === null) {
-            $insert = db()->prepare(
-                'INSERT INTO authors (name, email, password_hash, role, bio, website, is_active)
-                 VALUES (:name, :email, :password_hash, :role, :bio, :website, 1)'
-            );
-            $insert->execute([
-                'name' => $name,
-                'email' => $email,
-                'password_hash' => password_hash($password, PASSWORD_DEFAULT),
-                'role' => $role,
-                'bio' => $bio,
-                'website' => $website,
-            ]);
+            $connection = db();
+            $connection->beginTransaction();
+            try {
+                $insert = $connection->prepare(
+                    'INSERT INTO authors (name, email, password_hash, role, bio, website, is_active)
+                     VALUES (:name, :email, :password_hash, :role, :bio, :website, 1)'
+                );
+                $insert->execute([
+                    'name' => $name,
+                    'email' => $email,
+                    'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+                    'role' => $role,
+                    'bio' => $bio,
+                    'website' => $website,
+                ]);
+                $newUserId = (int) $connection->lastInsertId();
+                notify_user($connection, $newUserId, 'account_created', 'An administrator created your Fieldnotes account.', 'profile.php');
+                log_activity($connection, (int) current_author()['id'], 'user_created', 'user', $newUserId, ['role' => $role]);
+                $connection->commit();
+            } catch (Throwable $exception) {
+                if ($connection->inTransaction()) {
+                    $connection->rollBack();
+                }
+                throw $exception;
+            }
             flash('success', 'The user account has been created.');
             redirect('admin-authors.php');
         } else {
-            $update = db()->prepare('UPDATE authors SET name = :name, email = :email, bio = :bio, website = :website WHERE id = :id');
-            $update->execute(['name' => $name, 'email' => $email, 'bio' => $bio, 'website' => $website, 'id' => $userId]);
+            $connection = db();
+            $connection->beginTransaction();
+            try {
+                $update = $connection->prepare('UPDATE authors SET name = :name, email = :email, bio = :bio, website = :website WHERE id = :id');
+                $update->execute(['name' => $name, 'email' => $email, 'bio' => $bio, 'website' => $website, 'id' => $userId]);
+                log_activity($connection, (int) current_author()['id'], 'user_profile_managed', 'user', $userId);
+                $connection->commit();
+            } catch (Throwable $exception) {
+                if ($connection->inTransaction()) {
+                    $connection->rollBack();
+                }
+                throw $exception;
+            }
             flash('success', 'The user account has been updated.');
             redirect('admin-authors.php');
         }

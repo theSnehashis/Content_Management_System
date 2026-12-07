@@ -60,14 +60,16 @@ if ($slugCheck->fetch()) {
 }
 $update = $connection->prepare(
     'UPDATE posts SET title = :title, slug = :slug, excerpt = :excerpt, content = :content,
-        content_format = :content_format, category = :category, status = :status, featured_image = :featured_image,
+        content_format = :content_format, category = :category, status = :status, is_featured = :is_featured,
+        featured_image = :featured_image,
         seo_title = :seo_title, meta_description = :meta_description,
         scheduled_at = :scheduled_at, published_at = :published_at, trashed_at = NULL WHERE id = :id'
 );
 $update->execute([
     'title' => $revision['title'], 'slug' => $restoredSlug, 'excerpt' => $revision['excerpt'],
     'content' => $revision['content'], 'content_format' => $revision['content_format'],
-    'category' => $revision['category'], 'status' => $restoredStatus, 'featured_image' => $revision['featured_image'],
+    'category' => $revision['category'], 'status' => $restoredStatus,
+    'is_featured' => (int) $revision['is_featured'], 'featured_image' => $revision['featured_image'],
     'seo_title' => $revision['seo_title'], 'meta_description' => $revision['meta_description'],
     'scheduled_at' => $restoredStatus === 'scheduled' ? $revision['scheduled_at'] : null,
     'published_at' => $restoredStatus === 'published' ? $revision['published_at'] : null,

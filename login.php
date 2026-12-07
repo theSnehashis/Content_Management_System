@@ -19,7 +19,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$author || !password_verify($password, (string) $author['password_hash']) || !(bool) $author['is_active']) {
         $error = 'That email and password combination did not match.';
     } else {
+        if (password_needs_rehash((string) $author['password_hash'], PASSWORD_DEFAULT)) {
+            $rehash = db()->prepare('UPDATE authors SET password_hash = :password_hash WHERE id = :id');
+            $rehash->execute([
+                'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+                'id' => $author['id'],
+            ]);
+        }
+        log_activity(db(), (int) $author['id'], 'user_signed_in', 'user', (int) $author['id']);
         session_regenerate_id(true);
+        unset($_SESSION['csrf_token']);
         $_SESSION['author_id'] = (int) $author['id'];
         $_SESSION['author_name'] = (string) $author['name'];
         $_SESSION['author_role'] = (string) $author['role'];

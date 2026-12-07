@@ -47,6 +47,7 @@ if ($existing) {
         'expires_at' => date('Y-m-d H:i:s', time() + 86400),
         'id' => $existing['id'],
     ]);
+    $subscriberId = (int) $existing['id'];
 } else {
     $save = $connection->prepare(
         'INSERT INTO newsletter_subscribers (email, status, confirm_token_hash, unsubscribe_token_hash, token_expires_at, confirmation_sent_at)
@@ -59,7 +60,9 @@ if ($existing) {
         'unsubscribe_hash' => hash('sha256', $unsubscribeToken),
         'expires_at' => date('Y-m-d H:i:s', time() + 86400),
     ]);
+    $subscriberId = (int) $connection->lastInsertId();
 }
+log_activity($connection, null, 'newsletter_confirmation_requested', 'newsletter_subscriber', $subscriberId);
 $confirmUrl = rtrim(APP_BASE_URL, '/') . '/newsletter-confirm.php?token=' . urlencode($confirmToken);
 $unsubscribeUrl = rtrim(APP_BASE_URL, '/') . '/newsletter-unsubscribe.php?token=' . urlencode($unsubscribeToken);
 $message = "Confirm your Fieldnotes newsletter subscription:\n$confirmUrl\n\nYou can unsubscribe at any time:\n$unsubscribeUrl\n";

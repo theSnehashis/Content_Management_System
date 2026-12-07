@@ -14,6 +14,18 @@ db()->exec(
         CONSTRAINT fk_settings_updated_by FOREIGN KEY (updated_by) REFERENCES authors (id) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
 );
+$postColumns = db()->query('SHOW COLUMNS FROM posts')->fetchAll(PDO::FETCH_COLUMN);
+if (!in_array('is_featured', $postColumns, true)) {
+    db()->exec('ALTER TABLE posts ADD COLUMN is_featured TINYINT(1) NOT NULL DEFAULT 0 AFTER status');
+}
+$postIndexes = db()->query('SHOW INDEX FROM posts')->fetchAll(PDO::FETCH_COLUMN, 2);
+if (!in_array('idx_posts_featured_public', $postIndexes, true)) {
+    db()->exec('CREATE INDEX idx_posts_featured_public ON posts (is_featured, status, published_at)');
+}
+$revisionColumns = db()->query('SHOW COLUMNS FROM post_revisions')->fetchAll(PDO::FETCH_COLUMN);
+if (!in_array('is_featured', $revisionColumns, true)) {
+    db()->exec('ALTER TABLE post_revisions ADD COLUMN is_featured TINYINT(1) NOT NULL DEFAULT 0 AFTER status');
+}
 db()->exec(
     "CREATE TABLE IF NOT EXISTS media_files (
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, uploaded_by INT UNSIGNED DEFAULT NULL,
@@ -71,4 +83,4 @@ foreach (glob(__DIR__ . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 
         'height' => $image[1],
     ]);
 }
-fwrite(STDOUT, "Operations, media library, and activity-log tables are ready.\n");
+fwrite(STDOUT, "Operations, media library, featured stories, and activity-log schema are ready.\n");

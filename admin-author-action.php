@@ -60,12 +60,22 @@ try {
     if ($action === 'set_role') {
         $update = $pdo->prepare('UPDATE authors SET role = :role WHERE id = :id');
         $update->execute(['role' => $newRole, 'id' => $userId]);
+        notify_user(
+            $pdo,
+            (int) $target['id'],
+            'account_role_changed',
+            'Your account access role was changed to ' . ucwords(str_replace('_', ' ', $newRole)) . '.',
+            'profile.php'
+        );
         log_activity($pdo, (int) $admin['id'], 'user_role_changed', 'user', $userId, ['role' => $newRole]);
         $pdo->commit();
         flash('success', 'The user role has been updated.');
     } elseif ($action === 'set_active') {
         $update = $pdo->prepare('UPDATE authors SET is_active = :is_active WHERE id = :id');
         $update->execute(['is_active' => $newActive, 'id' => $userId]);
+        if ($newActive === 1) {
+            notify_user($pdo, (int) $target['id'], 'account_activated', 'Your account has been activated.', 'dashboard.php');
+        }
         log_activity($pdo, (int) $admin['id'], 'user_status_changed', 'user', $userId, ['is_active' => $newActive]);
         $pdo->commit();
         flash('success', $newActive === 1 ? 'The user account has been activated.' : 'The user account has been deactivated.');

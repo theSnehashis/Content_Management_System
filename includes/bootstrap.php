@@ -5,6 +5,9 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/app.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+    ini_set('session.use_trans_sid', '0');
     session_set_cookie_params([
         'httponly' => true,
         'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
@@ -305,14 +308,15 @@ function record_post_revision(PDO $connection, array $post, int $editorId): int
 {
     $revision = $connection->prepare(
         'INSERT INTO post_revisions (post_id, editor_id, title, slug, excerpt, content, content_format, category,
-            status, featured_image, seo_title, meta_description, scheduled_at, published_at)
+            status, is_featured, featured_image, seo_title, meta_description, scheduled_at, published_at)
          VALUES (:post_id, :editor_id, :title, :slug, :excerpt, :content, :content_format, :category,
-            :status, :featured_image, :seo_title, :meta_description, :scheduled_at, :published_at)'
+            :status, :is_featured, :featured_image, :seo_title, :meta_description, :scheduled_at, :published_at)'
     );
     $revision->execute([
         'post_id' => $post['id'], 'editor_id' => $editorId, 'title' => $post['title'], 'slug' => $post['slug'],
         'excerpt' => $post['excerpt'], 'content' => $post['content'], 'content_format' => $post['content_format'],
-        'category' => $post['category'], 'status' => $post['status'], 'featured_image' => $post['featured_image'],
+        'category' => $post['category'], 'status' => $post['status'], 'is_featured' => $post['is_featured'],
+        'featured_image' => $post['featured_image'],
         'seo_title' => $post['seo_title'], 'meta_description' => $post['meta_description'],
         'scheduled_at' => $post['scheduled_at'], 'published_at' => $post['published_at'],
     ]);
@@ -375,6 +379,12 @@ function log_activity(PDO $connection, ?int $actorId, string $action, string $en
         'entity_id' => $entityId,
         'details' => $encodedDetails,
     ]);
+}
+
+function csv_safe_cell(mixed $value): string
+{
+    $cell = (string) ($value ?? '');
+    return preg_match('/^[\x00-\x20]*[=+\-@]/', $cell) ? "'" . $cell : $cell;
 }
 
 function format_date(?string $date): string

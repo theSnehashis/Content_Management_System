@@ -20,8 +20,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Contact phone must be no more than 40 characters.';
     }
 
+    $removeLogo = isset($_POST['remove_logo']);
+    $removeFavicon = isset($_POST['remove_favicon']);
     $uploads = [];
     foreach (['logo' => ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'], 'favicon' => ['image/png' => 'png', 'image/x-icon' => 'ico', 'image/vnd.microsoft.icon' => 'ico']] as $field => $mimeTypes) {
+        if (($field === 'logo' && $removeLogo) || ($field === 'favicon' && $removeFavicon)) {
+            continue;
+        }
         if (!isset($_FILES[$field]) || $_FILES[$field]['error'] === UPLOAD_ERR_NO_FILE) {
             continue;
         }
@@ -42,15 +47,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($errors === []) {
         $uploadDirectory = __DIR__ . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'branding';
-        foreach ($uploads as $field => $upload) {
-            if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0755, true) && !is_dir($uploadDirectory)) {
-                throw new RuntimeException('The branding image directory could not be created.');
+        $savedFiles = [];
+        $previousBrandPaths = [
+            'logo_path' => site_setting('logo_path'),
+            'favicon_path' => site_setting('favicon_path'),
+        ];
+        try {
+            foreach ($uploads as $field => $upload) {
+                if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0755, true) && !is_dir($uploadDirectory)) {
+                    throw new RuntimeException('The branding image directory could not be created.');
+                }
+                $fileName = bin2hex(random_bytes(16)) . '.' . $upload['extension'];
+                if (!move_uploaded_file($upload['tmp_name'], $uploadDirectory . DIRECTORY_SEPARATOR . $fileName)) {
+                    throw new RuntimeException('The ' . $field . ' image could not be saved.');
+                }
+                $savedFiles[] = $uploadDirectory . DIRECTORY_SEPARATOR . $fileName;
+                $uploads[$field] = 'uploads/branding/' . $fileName;
             }
-            $fileName = bin2hex(random_bytes(16)) . '.' . $upload['extension'];
-            if (!move_uploaded_file($upload['tmp_name'], $uploadDirectory . DIRECTORY_SEPARATOR . $fileName)) {
-                throw new RuntimeException('The ' . $field . ' image could not be saved.');
+        } catch (Throwable $exception) {
+            foreach ($savedFiles as $savedFile) {
+                if (is_file($savedFile)) {
+                    unlink($savedFile);
+                }
             }
-            $uploads[$field] = 'uploads/branding/' . $fileName;
+            throw $exception;
         }
         $values = [
             'site_name' => $siteName,
@@ -64,18 +84,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (isset($uploads['favicon'])) {
             $values['favicon_path'] = $uploads['favicon'];
         }
-        $connection = db();
-        $connection->beginTransaction();
-        $save = $connection->prepare(
-            'INSERT INTO site_settings (setting_key, setting_value, updated_by)
-             VALUES (:key, :value, :updated_by)
-             ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_by = VALUES(updated_by)'
-        );
-        foreach ($values as $key => $value) {
-            $save->execute(['key' => $key, 'value' => $value, 'updated_by' => $admin['id']]);
+        if ($removeLogo) {
+            $values['logo_path'] = '';
         }
-        log_activity($connection, (int) $admin['id'], 'settings_updated', 'site_settings', null, ['keys' => array_keys($values)]);
-        $connection->commit();
+        if ($removeFavicon) {
+            $values['favicon_path'] = '';
+        }
+        $connection = db();
+        try {
+            $connection->beginTransaction();
+            $save = $connection->prepare(
+                'INSERT INTO site_settings (setting_key, setting_value, updated_by)
+                 VALUES (:key, :value, :updated_by)
+                 ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_by = VALUES(updated_by)'
+            );
+            foreach ($values as $key => $value) {
+                $save->execute(['key' => $key, 'value' => $value, 'updated_by' => $admin['id']]);
+            }
+            log_activity($connection, (int) $admin['id'], 'settings_updated', 'site_settings', null, ['keys' => array_keys($values)]);
+            $connection->commit();
+        } catch (Throwable $exception) {
+            if ($connection->inTransaction()) {
+                $connection->rollBack();
+            }
+            foreach ($savedFiles as $savedFile) {
+                if (is_file($savedFile)) {
+                    unlink($savedFile);
+                }
+            }
+            throw $exception;
+        }
+        $currentBrandPaths = array_values(array_filter([
+            (string) ($values['logo_path'] ?? $previousBrandPaths['logo_path']),
+            (string) ($values['favicon_path'] ?? $previousBrandPaths['favicon_path']),
+        ]));
+        foreach (array_unique(array_values($previousBrandPaths)) as $oldPath) {
+            if ($oldPath === '' || in_array($oldPath, $currentBrandPaths, true)
+                || !preg_match('#^uploads/branding/[a-f0-9]{32}\.(png|jpg|webp|ico)$#i', $oldPath)) {
+                continue;
+            }
+            $oldFile = __DIR__ . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $oldPath);
+            if (is_file($oldFile) && !unlink($oldFile)) {
+                throw new RuntimeException('Settings were saved, but an unused previous branding file could not be removed.');
+            }
+        }
         flash('success', 'Website settings saved.');
         redirect('admin-settings.php');
     }
@@ -96,9 +148,9 @@ require __DIR__ . '/includes/header.php';
         <label>Contact email<input name="contact_email" type="email" value="<?= h(site_setting('contact_email')) ?>" maxlength="190"></label>
         <label>Contact phone<input name="contact_phone" value="<?= h(site_setting('contact_phone')) ?>" maxlength="40"></label>
         <label>Logo image<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"><small>PNG, JPEG or WebP, up to 2 MB. Leave blank to keep current.</small></label>
-        <?php if (site_setting('logo_path') !== ''): ?><img class="settings-image-preview" src="<?= h(site_setting('logo_path')) ?>" alt="Current logo"><?php endif; ?>
+        <?php if (site_setting('logo_path') !== ''): ?><img class="settings-image-preview" src="<?= h(site_setting('logo_path')) ?>" alt="Current logo"><label class="checkbox-label"><input type="checkbox" name="remove_logo" value="1"> Remove current logo</label><?php endif; ?>
         <label>Favicon<input name="favicon" type="file" accept="image/png,image/x-icon"><small>PNG or ICO, up to 512 KB. Leave blank to keep current.</small></label>
-        <?php if (site_setting('favicon_path') !== ''): ?><img class="settings-favicon-preview" src="<?= h(site_setting('favicon_path')) ?>" alt="Current favicon"><?php endif; ?>
+        <?php if (site_setting('favicon_path') !== ''): ?><img class="settings-favicon-preview" src="<?= h(site_setting('favicon_path')) ?>" alt="Current favicon"><label class="checkbox-label"><input type="checkbox" name="remove_favicon" value="1"> Remove current favicon</label><?php endif; ?>
         <button class="button button-dark" type="submit">Save website settings</button>
     </form>
 </section>

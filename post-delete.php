@@ -27,12 +27,16 @@ $parameters = [
 if (!$editorialAccess) {
     $parameters['author_id'] = $author['id'];
 }
+$connection = db();
+$connection->beginTransaction();
 $statement->execute($parameters);
 
 if ($statement->rowCount() === 0) {
+    $connection->rollBack();
     flash('error', 'That story could not be found or has already changed.');
 } else {
-    log_activity(db(), (int) $author['id'], 'post_' . $action, 'post', $postId);
+    log_activity($connection, (int) $author['id'], 'post_' . $action, 'post', $postId);
+    $connection->commit();
     flash('success', $action === 'trash' ? 'The story has been moved to Trash.' : 'The story has been restored as a draft.');
 }
 redirect($editorialAccess ? 'admin-posts.php?status=trash' : ($action === 'restore' ? 'dashboard-trash.php' : 'dashboard.php'));

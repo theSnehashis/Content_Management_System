@@ -107,6 +107,7 @@ CREATE TABLE IF NOT EXISTS posts (
     content_format ENUM('plain', 'html') NOT NULL DEFAULT 'plain',
     category VARCHAR(60) NOT NULL DEFAULT 'Journal',
     status ENUM('draft', 'pending', 'published', 'scheduled', 'trash') NOT NULL DEFAULT 'draft',
+    is_featured TINYINT(1) NOT NULL DEFAULT 0,
     featured_image VARCHAR(255) DEFAULT NULL,
     seo_title VARCHAR(180) NOT NULL DEFAULT '',
     meta_description VARCHAR(320) NOT NULL DEFAULT '',
@@ -118,6 +119,7 @@ CREATE TABLE IF NOT EXISTS posts (
     PRIMARY KEY (id),
     UNIQUE KEY uq_posts_slug (slug),
     KEY idx_posts_public (status, published_at),
+    KEY idx_posts_featured_public (is_featured, status, published_at),
     KEY idx_posts_author (author_id, updated_at),
     KEY idx_posts_category (category),
     CONSTRAINT fk_posts_author FOREIGN KEY (author_id)
@@ -218,6 +220,7 @@ CREATE TABLE IF NOT EXISTS post_revisions (
     content_format ENUM('plain', 'html') NOT NULL DEFAULT 'plain',
     category VARCHAR(60) NOT NULL DEFAULT 'Journal',
     status ENUM('draft', 'pending', 'published', 'scheduled', 'trash') NOT NULL,
+    is_featured TINYINT(1) NOT NULL DEFAULT 0,
     featured_image VARCHAR(255) DEFAULT NULL,
     seo_title VARCHAR(180) NOT NULL DEFAULT '',
     meta_description VARCHAR(320) NOT NULL DEFAULT '',

@@ -35,9 +35,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($check->fetch()) {
                 $profileErrors[] = 'That email address is already associated with another account.';
             } else {
-                $update = db()->prepare('UPDATE authors SET name = :name, email = :email, bio = :bio, website = :website WHERE id = :id');
-                $update->execute(['name' => $name, 'email' => $email, 'bio' => $bio, 'website' => $website, 'id' => $author['id']]);
-                log_activity(db(), (int) $author['id'], 'profile_updated', 'user', (int) $author['id']);
+                $connection = db();
+                $connection->beginTransaction();
+                try {
+                    $update = $connection->prepare('UPDATE authors SET name = :name, email = :email, bio = :bio, website = :website WHERE id = :id');
+                    $update->execute(['name' => $name, 'email' => $email, 'bio' => $bio, 'website' => $website, 'id' => $author['id']]);
+                    log_activity($connection, (int) $author['id'], 'profile_updated', 'user', (int) $author['id']);
+                    $connection->commit();
+                } catch (Throwable $exception) {
+                    if ($connection->inTransaction()) {
+                        $connection->rollBack();
+                    }
+                    throw $exception;
+                }
                 flash('success', 'Your profile has been updated.');
                 redirect('profile.php');
             }
@@ -61,11 +71,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($passwordErrors === []) {
-            $update = db()->prepare('UPDATE authors SET password_hash = :password_hash WHERE id = :id');
-            $update->execute(['password_hash' => password_hash($newPassword, PASSWORD_DEFAULT), 'id' => $author['id']]);
-            $deleteTokens = db()->prepare('DELETE FROM password_resets WHERE author_id = :id');
-            $deleteTokens->execute(['id' => $author['id']]);
-            log_activity(db(), (int) $author['id'], 'password_changed', 'user', (int) $author['id']);
+            $connection = db();
+            $connection->beginTransaction();
+            try {
+                $update = $connection->prepare('UPDATE authors SET password_hash = :password_hash WHERE id = :id');
+                $update->execute(['password_hash' => password_hash($newPassword, PASSWORD_DEFAULT), 'id' => $author['id']]);
+                $deleteTokens = $connection->prepare('DELETE FROM password_resets WHERE author_id = :id');
+                $deleteTokens->execute(['id' => $author['id']]);
+                log_activity($connection, (int) $author['id'], 'password_changed', 'user', (int) $author['id']);
+                $connection->commit();
+            } catch (Throwable $exception) {
+                if ($connection->inTransaction()) {
+                    $connection->rollBack();
+                }
+                throw $exception;
+            }
             session_regenerate_id(true);
             flash('success', 'Your password has been changed.');
             redirect('profile.php');

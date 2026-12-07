@@ -32,9 +32,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     flash('success', $action === 'delete' ? 'Subscriber record deleted.' : 'Subscriber was unsubscribed.');
     redirect('admin-newsletter.php');
 }
-$subscribers = db()->query(
-    'SELECT id, email, status, created_at, confirmed_at FROM newsletter_subscribers ORDER BY created_at DESC LIMIT 500'
-)->fetchAll();
+$search = trim((string) ($_GET['q'] ?? ''));
+if (strlen($search) > 190) {
+    $search = substr($search, 0, 190);
+}
+$statusFilter = (string) ($_GET['status'] ?? '');
+if (!in_array($statusFilter, ['pending', 'active', 'unsubscribed'], true)) {
+    $statusFilter = '';
+}
+$conditions = [];
+$parameters = [];
+if ($search !== '') {
+    $conditions[] = 'email LIKE :email';
+    $parameters['email'] = '%' . $search . '%';
+}
+if ($statusFilter !== '') {
+    $conditions[] = 'status = :status';
+    $parameters['status'] = $statusFilter;
+}
+$where = $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
+$countQuery = db()->prepare('SELECT COUNT(*) FROM newsletter_subscribers' . $where);
+$countQuery->execute($parameters);
+$totalSubscribers = (int) $countQuery->fetchColumn();
+$pageSize = 30;
+$pageCount = max(1, (int) ceil($totalSubscribers / $pageSize));
+$page = min(max(1, (int) ($_GET['page'] ?? 1)), $pageCount);
+$list = db()->prepare(
+    'SELECT id, email, status, created_at, confirmed_at FROM newsletter_subscribers' . $where .
+    ' ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset'
+);
+foreach ($parameters as $key => $value) {
+    $list->bindValue(':' . $key, $value, PDO::PARAM_STR);
+}
+$list->bindValue(':limit', $pageSize, PDO::PARAM_INT);
+$list->bindValue(':offset', ($page - 1) * $pageSize, PDO::PARAM_INT);
+$list->execute();
+$subscribers = $list->fetchAll();
 
 $pageTitle = 'Newsletter subscribers';
 $activePage = 'admin';
@@ -42,7 +75,9 @@ require __DIR__ . '/includes/header.php';
 ?>
 <section class="dashboard admin-dashboard">
     <a class="back-link" href="admin.php">← Back to admin dashboard</a>
-    <div class="dashboard-list-heading admin-page-heading"><div><p class="eyebrow">Audience management</p><h1>Newsletter subscribers</h1></div><a class="button button-outline" href="admin-newsletter-export.php">Export CSV</a></div>
-    <div class="post-table-wrap"><table class="post-table"><thead><tr><th>Email</th><th>Status</th><th>Subscribed</th><th>Confirmed</th><th>Manage</th></tr></thead><tbody><?php foreach ($subscribers as $subscriber): ?><tr><td><?= h((string) $subscriber['email']) ?></td><td><?= h(ucfirst((string) $subscriber['status'])) ?></td><td><?= h(format_date((string) $subscriber['created_at'])) ?></td><td><?= h(format_date((string) $subscriber['confirmed_at'])) ?></td><td class="table-actions"><?php if ($subscriber['status'] !== 'unsubscribed'): ?><form action="admin-newsletter.php" method="post"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $subscriber['id'] ?>"><input type="hidden" name="action" value="unsubscribe"><button class="icon-action" type="submit">Unsubscribe</button></form><?php endif; ?><form action="admin-newsletter.php" method="post" onsubmit="return confirm('Delete this subscriber record?');"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $subscriber['id'] ?>"><input type="hidden" name="action" value="delete"><button class="icon-action delete-action" type="submit">Delete</button></form></td></tr><?php endforeach; ?></tbody></table></div>
+    <div class="dashboard-list-heading admin-page-heading"><div><p class="eyebrow">Audience management</p><h1>Newsletter subscribers</h1><p class="dashboard-welcome"><?= number_format($totalSubscribers) ?> matching subscriber records</p></div><a class="button button-outline" href="admin-newsletter-export.php">Export active CSV</a></div>
+    <form class="admin-filter-bar" action="admin-newsletter.php" method="get"><label class="search-field"><span class="sr-only">Search subscriber email</span><input type="search" name="q" value="<?= h($search) ?>" maxlength="190" placeholder="Search email address"></label><label>Status<select name="status"><option value="">All statuses</option><?php foreach (['pending', 'active', 'unsubscribed'] as $option): ?><option value="<?= h($option) ?>" <?= $statusFilter === $option ? 'selected' : '' ?>><?= h(ucfirst($option)) ?></option><?php endforeach; ?></select></label><button class="button button-dark" type="submit">Filter</button></form>
+    <?php if ($subscribers === []): ?><div class="empty-state dashboard-empty"><h3>No matching subscribers.</h3></div><?php else: ?><div class="post-table-wrap"><table class="post-table"><thead><tr><th>Email</th><th>Status</th><th>Subscribed</th><th>Confirmed</th><th>Manage</th></tr></thead><tbody><?php foreach ($subscribers as $subscriber): ?><tr><td><?= h((string) $subscriber['email']) ?></td><td><?= h(ucfirst((string) $subscriber['status'])) ?></td><td><?= h(format_date((string) $subscriber['created_at'])) ?></td><td><?= h(format_date((string) $subscriber['confirmed_at'])) ?></td><td class="table-actions"><?php if ($subscriber['status'] !== 'unsubscribed'): ?><form action="admin-newsletter.php" method="post"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $subscriber['id'] ?>"><input type="hidden" name="action" value="unsubscribe"><button class="icon-action" type="submit">Unsubscribe</button></form><?php endif; ?><form action="admin-newsletter.php" method="post" onsubmit="return confirm('Delete this subscriber record?');"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $subscriber['id'] ?>"><input type="hidden" name="action" value="delete"><button class="icon-action delete-action" type="submit">Delete</button></form></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?>
+    <?php if ($pageCount > 1): ?><nav class="pagination" aria-label="Subscriber pages"><?php if ($page > 1): ?><a href="?<?= h(http_build_query(['q' => $search, 'status' => $statusFilter, 'page' => $page - 1])) ?>">← Previous</a><?php endif; ?><span>Page <?= $page ?> of <?= $pageCount ?></span><?php if ($page < $pageCount): ?><a href="?<?= h(http_build_query(['q' => $search, 'status' => $statusFilter, 'page' => $page + 1])) ?>">Next →</a><?php endif; ?></nav><?php endif; ?>
 </section>
 <?php require __DIR__ . '/includes/footer.php'; ?>

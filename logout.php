@@ -7,6 +7,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 verify_csrf();
+$author = current_author();
+if ($author !== null) {
+    log_activity(db(), (int) $author['id'], 'user_signed_out', 'user', (int) $author['id']);
+}
 $_SESSION = [];
 if (ini_get('session.use_cookies')) {
     $params = session_get_cookie_params();

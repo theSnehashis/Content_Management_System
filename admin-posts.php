@@ -33,7 +33,7 @@ $totalPosts = (int) $count->fetchColumn();
 $totalPages = max(1, (int) ceil($totalPosts / $perPage));
 $page = min($page, $totalPages);
 $statement = db()->prepare(
-    "SELECT p.id, p.title, p.slug, p.category, p.status, p.updated_at, a.name AS author_name
+    "SELECT p.id, p.title, p.slug, p.category, p.status, p.is_featured, p.updated_at, a.name AS author_name
      FROM posts p JOIN authors a ON a.id = p.author_id$where
      ORDER BY CASE WHEN p.status = 'pending' THEN 0 WHEN p.status = 'scheduled' THEN 1 ELSE 2 END, p.updated_at DESC, p.id DESC LIMIT :limit OFFSET :offset"
 );
@@ -89,6 +89,14 @@ require __DIR__ . '/includes/header.php';
                                 <button class="icon-action delete-action" type="submit">Delete forever</button>
                             </form>
                             <?php else: ?>
+                            <?php if ($post['status'] === 'published'): ?>
+                            <form action="admin-post-action.php" method="post">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="id" value="<?= (int) $post['id'] ?>">
+                                <input type="hidden" name="action" value="set_featured">
+                                <button class="icon-action" type="submit"><?= (int) $post['is_featured'] === 1 ? 'Unfeature' : 'Feature' ?></button>
+                            </form>
+                            <?php endif; ?>
                             <form action="admin-post-action.php" method="post">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="id" value="<?= (int) $post['id'] ?>">

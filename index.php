@@ -98,6 +98,11 @@ $popularPosts = db()->query(
      WHERE p.status = 'published' AND p.published_at <= NOW()
      GROUP BY p.id ORDER BY views DESC, p.published_at DESC LIMIT 3"
 )->fetchAll();
+$featuredPosts = db()->query(
+    "SELECT id, title, slug, excerpt, featured_image FROM posts
+     WHERE is_featured = 1 AND status = 'published' AND published_at <= NOW()
+     ORDER BY published_at DESC, id DESC LIMIT 3"
+)->fetchAll();
 
 $pageTitle = 'Stories';
 $activePage = 'home';
@@ -117,6 +122,12 @@ require __DIR__ . '/includes/header.php';
     <section class="popular-section">
         <div class="section-heading"><div><p class="eyebrow">Reader favorites</p><h2>Popular this month</h2></div></div>
         <div class="popular-story-grid"><?php foreach ($popularPosts as $popular): ?><a href="<?= h(article_url((string) $popular['slug'])) ?>" class="popular-story"><span><?= number_format((int) $popular['views']) ?> reads</span><strong><?= h((string) $popular['title']) ?></strong><small><?= h((string) $popular['excerpt']) ?></small></a><?php endforeach; ?></div>
+    </section>
+<?php endif; ?>
+<?php if ($featuredPosts !== []): ?>
+    <section class="popular-section featured-section">
+        <div class="section-heading"><div><p class="eyebrow">Selected by our editors</p><h2>Featured stories</h2></div></div>
+        <div class="popular-story-grid"><?php foreach ($featuredPosts as $featured): ?><a href="<?= h(article_url((string) $featured['slug'])) ?>" class="popular-story"><?php if (!empty($featured['featured_image'])): ?><img src="<?= h((string) $featured['featured_image']) ?>" alt="" loading="lazy"><?php endif; ?><span>Editor's pick</span><strong><?= h((string) $featured['title']) ?></strong><small><?= h((string) $featured['excerpt']) ?></small></a><?php endforeach; ?></div>
     </section>
 <?php endif; ?>
 

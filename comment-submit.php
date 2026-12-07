@@ -30,16 +30,18 @@ $postQuery = $connection->prepare(
 );
 $postQuery->execute(['id' => $postId]);
 $post = $postQuery->fetch();
+$parent = null;
 if (!$post) {
     http_response_code(404);
     exit('Comments are only open on published stories.');
 }
 if ($parentId !== null) {
     $parentQuery = $connection->prepare(
-        "SELECT id FROM comments WHERE id = :id AND post_id = :post_id AND status = 'approved' LIMIT 1"
+        "SELECT id, user_id, name FROM comments WHERE id = :id AND post_id = :post_id AND status = 'approved' LIMIT 1"
     );
     $parentQuery->execute(['id' => $parentId, 'post_id' => $postId]);
-    if (!$parentQuery->fetchColumn()) {
+    $parent = $parentQuery->fetch();
+    if (!$parent) {
         flash('error', 'Choose an existing approved comment to reply to.');
         redirect(article_url((string) $post['slug']) . '#comments');
     }
@@ -78,6 +80,19 @@ if ($commenter === null || (int) $commenter['id'] !== (int) $post['author_id']) 
         'A new comment is awaiting moderation on your story: ' . excerpt((string) $post['title'], 140),
         article_url((string) $post['slug']) . '#comments'
     );
+}
+if ($parentId !== null && !empty($parent['user_id'])) {
+    $replyRecipientId = (int) $parent['user_id'];
+    if (($commenter === null || (int) $commenter['id'] !== $replyRecipientId)
+        && $replyRecipientId !== (int) $post['author_id']) {
+        notify_user(
+            $connection,
+            $replyRecipientId,
+            'comment_reply_pending',
+            'Someone replied to your comment on: ' . excerpt((string) $post['title'], 140),
+            article_url((string) $post['slug']) . '#comments'
+        );
+    }
 }
 log_activity($connection, $commenter !== null ? (int) $commenter['id'] : null, 'comment_submitted', 'comment', $commentId, [
     'post_id' => (int) $postId,

@@ -24,11 +24,7 @@ if ($output === false) {
 if ($rows !== []) {
     fputcsv($output, array_keys($rows[0]));
     foreach ($rows as $row) {
-        $safeRow = array_map(static function ($value): string {
-            $cell = (string) $value;
-            return preg_match('/^[=+\-@]/', $cell) ? "'" . $cell : $cell;
-        }, array_values($row));
-        fputcsv($output, $safeRow);
+        fputcsv($output, array_map('csv_safe_cell', array_values($row)), ',', '"', '');
     }
 }
 fclose($output);
