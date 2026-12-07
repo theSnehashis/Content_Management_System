@@ -30,6 +30,7 @@ C:\xampp\php\php.exe C:\xampp\htdocs\cms_blog\upgrade_community.php
 C:\xampp\php\php.exe C:\xampp\htdocs\cms_blog\upgrade_analytics.php
 C:\xampp\php\php.exe C:\xampp\htdocs\cms_blog\upgrade_newsletter.php
 C:\xampp\php\php.exe C:\xampp\htdocs\cms_blog\upgrade_operations.php
+C:\xampp\php\php.exe C:\xampp\htdocs\cms_blog\upgrade_reading_time.php
 ```
 
 The operations migration also adds the featured-story flag and index, and indexes existing top-level featured-image uploads in the media library. New installations should import `database.sql` only; do not rerun legacy SQL migrations unnecessarily.
@@ -62,7 +63,7 @@ Keep the backup directory restricted to trusted operating-system accounts, copy 
 ## Features
 
 - Public journal home page with search, category filters, pagination, and story cards.
-- Article pages with author attribution and reading-time estimates.
+- Article pages with author attribution, estimated reading time, and total visible time spent per reader. Reading time is saved per browser and survives reloads and revisits.
 - Reader, author, editor, and super-administrator roles with active-account checks.
 - Author registration, sign-in, profile editing, password changes, and expiring one-time password reset tokens.
 - Separate reader, author, editor, and super-administrator workspaces.

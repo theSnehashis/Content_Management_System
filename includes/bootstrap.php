@@ -395,3 +395,43 @@ function format_date(?string $date): string
 
     return date('M j, Y', strtotime($date));
 }
+
+function format_read_duration(int $seconds): string
+{
+    $seconds = max(0, $seconds);
+    $hours = intdiv($seconds, 3600);
+    $minutes = intdiv($seconds % 3600, 60);
+    $remainingSeconds = $seconds % 60;
+
+    if ($hours > 0) {
+        return $hours . ' hr' . ($minutes > 0 ? ' ' . $minutes . ' min' : '');
+    }
+
+    if ($minutes > 0) {
+        return $minutes . ' min' . ($remainingSeconds > 0 ? ' ' . $remainingSeconds . ' sec' : '');
+    }
+
+    return $remainingSeconds . ' sec';
+}
+
+function reading_time_viewer_key(): string
+{
+    $cookieName = 'fieldnotes_reader_id';
+    $readerToken = $_COOKIE[$cookieName] ?? '';
+    if (!is_string($readerToken) || !preg_match('/\A[a-f0-9]{64}\z/i', $readerToken)) {
+        $readerToken = bin2hex(random_bytes(32));
+        $basePath = parse_url(APP_BASE_URL, PHP_URL_PATH);
+        $cookiePath = is_string($basePath) && $basePath !== ''
+            ? rtrim($basePath, '/') . '/'
+            : '/';
+        setcookie($cookieName, $readerToken, [
+            'expires' => time() + (5 * 365 * 24 * 60 * 60),
+            'path' => $cookiePath,
+            'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+
+    return hash('sha256', 'browser:' . $readerToken);
+}

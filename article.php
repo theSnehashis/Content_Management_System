@@ -20,7 +20,16 @@ $articleCategories = [];
 $articleTags = [];
 $relatedPosts = [];
 $articleComments = [];
+$totalReadSeconds = 0;
 if ($post) {
+    $readingViewerKey = reading_time_viewer_key();
+    $readTimeQuery = db()->prepare(
+        'SELECT COALESCE(SUM(seconds_read), 0) FROM post_read_sessions
+         WHERE viewer_key = :viewer_key AND post_id = :post_id'
+    );
+    $readTimeQuery->execute(['viewer_key' => $readingViewerKey, 'post_id' => $post['id']]);
+    $totalReadSeconds = (int) $readTimeQuery->fetchColumn();
+
     $viewerKey = hash('sha256', session_id());
     $recentView = db()->prepare(
         'SELECT id FROM post_views WHERE post_id = :post_id AND viewer_key = :viewer_key
@@ -90,6 +99,7 @@ require __DIR__ . '/includes/header.php';
     </section>
 <?php else: ?>
     <?php $wordCount = str_word_count(strip_tags((string) $post['content'])); ?>
+    <?php $estimatedReadMinutes = max(1, (int) ceil($wordCount / 220)); ?>
     <article class="article-page">
         <a class="back-link" href="index.php">← Back to all stories</a>
         <header class="article-header">
@@ -99,7 +109,7 @@ require __DIR__ . '/includes/header.php';
             <div class="article-byline">
                 <span class="author-avatar author-avatar-large"><?= h(strtoupper(substr((string) $post['author_name'], 0, 1))) ?></span>
                 <div><strong><?= h((string) $post['author_name']) ?></strong><span>Published <?= h(format_date((string) $post['published_at'])) ?></span></div>
-                <span class="reading-time"><?= max(1, (int) ceil($wordCount / 220)) ?> min read</span>
+                <span class="reading-time"><?= $estimatedReadMinutes ?> min read</span>
             </div>
         </header>
         <?php if (!empty($post['featured_image'])): ?>
@@ -109,7 +119,13 @@ require __DIR__ . '/includes/header.php';
             <aside class="article-aside">
                 <span class="eyebrow">In this story</span>
                 <span><?= h(format_date((string) $post['published_at'])) ?></span>
-                <span><?= max(1, (int) ceil($wordCount / 220)) ?> minute read</span>
+                <span>Estimated: <?= $estimatedReadMinutes ?> min read</span>
+                <span class="reading-time-actual" id="reading-time-tracker"
+                    data-post-id="<?= (int) $post['id'] ?>"
+                    data-total-seconds="<?= $totalReadSeconds ?>"
+                    title="Saved for this browser and article">
+                    Time spent: <strong id="reading-time-value"><?= h(format_read_duration($totalReadSeconds)) ?></strong>
+                </span>
             </aside>
             <div class="article-content"><?= $post['content_format'] === 'html' ? sanitize_rich_html((string) $post['content']) : nl2br(h((string) $post['content'])) ?></div>
         </div>
@@ -159,6 +175,246 @@ require __DIR__ . '/includes/header.php';
             document.querySelector('#comment-form textarea[name="body"]').focus();
         });
     });
+
+    const readingTracker = document.getElementById('reading-time-tracker');
+    if (readingTracker) {
+        const readingValue = document.getElementById('reading-time-value');
+        const postId = readingTracker.dataset.postId;
+        const snapshotPrefix = 'fieldnotes-reading-time:' + postId + ':';
+        const sessionStorageKey = snapshotPrefix + 'session';
+        const sessionPattern = /^[a-f0-9]{32}$/;
+        const createReadingSession = () => {
+            const bytes = crypto.getRandomValues(new Uint8Array(16));
+            return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+        };
+        let readingSession = '';
+        try {
+            readingSession = sessionStorage.getItem(sessionStorageKey) || '';
+            if (!sessionPattern.test(readingSession)) {
+                readingSession = createReadingSession();
+                sessionStorage.setItem(sessionStorageKey, readingSession);
+            }
+        } catch (error) {
+            console.error('Could not initialize the reading-time session.', error);
+            try {
+                readingSession = createReadingSession();
+            } catch (sessionError) {
+                console.error('Could not generate a reading-time session.', sessionError);
+                readingValue.textContent = 'Unavailable';
+            }
+        }
+
+        if (readingSession) {
+            const snapshotKey = snapshotPrefix + readingSession;
+            let sessionSeconds = 0;
+            let savedSessionSeconds = 0;
+            let totalSeconds = Number(readingTracker.dataset.totalSeconds) || 0;
+            let ready = false;
+            let saving = false;
+            let saveAgain = false;
+            let trackingActive = !document.hidden;
+            let lastTick = Date.now();
+
+            const saveSession = async (sessionId, seconds, keepalive) => {
+                const response = await fetch('reading-time.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        post_id: Number(postId),
+                        reading_session: sessionId,
+                        seconds: seconds
+                    }),
+                    keepalive: keepalive
+                });
+                const result = await response.json();
+                if (!response.ok || !result.ok) {
+                    throw new Error(result.error || 'Could not save reading time.');
+                }
+                return result;
+            };
+
+            const saveSnapshot = (key, snapshot) => {
+                try {
+                    localStorage.setItem(key, JSON.stringify(snapshot));
+                } catch (error) {
+                    console.error('Could not save the local reading-time backup.', error);
+                }
+            };
+
+            const removeSnapshot = (key) => {
+                try {
+                    localStorage.removeItem(key);
+                } catch (error) {
+                    console.error('Could not clear the local reading-time backup.', error);
+                }
+            };
+
+            const renderReadingTime = () => {
+                const unpersistedSeconds = Math.max(0, sessionSeconds - savedSessionSeconds);
+                readingValue.textContent = formatReadDuration(totalSeconds + unpersistedSeconds);
+            };
+
+            const updateSavedTotal = (result) => {
+                totalSeconds = Math.max(totalSeconds, Number(result.total_seconds) || 0);
+            };
+
+            const syncPendingSnapshots = async () => {
+                try {
+                    const pending = [];
+                    for (let index = 0; index < localStorage.length; index += 1) {
+                        const key = localStorage.key(index);
+                        if (!key || !key.startsWith(snapshotPrefix) || key === snapshotKey) {
+                            continue;
+                        }
+                        const sessionId = key.slice(snapshotPrefix.length);
+                        if (!sessionPattern.test(sessionId)) {
+                            continue;
+                        }
+                        const snapshot = JSON.parse(localStorage.getItem(key) || '{}');
+                        if (Number.isInteger(snapshot.seconds) && Number.isInteger(snapshot.savedSeconds)
+                            && snapshot.seconds > snapshot.savedSeconds) {
+                            pending.push({ key, sessionId, seconds: snapshot.seconds, savedSeconds: snapshot.savedSeconds });
+                        }
+                    }
+                    for (const snapshot of pending) {
+                        const result = await saveSession(snapshot.sessionId, snapshot.seconds, false);
+                        removeSnapshot(snapshot.key);
+                        updateSavedTotal(result);
+                        renderReadingTime();
+                    }
+                } catch (error) {
+                    console.error('Could not restore unsaved reading time.', error);
+                }
+            };
+
+            const saveCurrentReadingTime = (keepalive) => {
+                if (!ready || sessionSeconds <= savedSessionSeconds) {
+                    return;
+                }
+                if (saving) {
+                    saveAgain = true;
+                    return;
+                }
+                saving = true;
+                const snapshotSeconds = sessionSeconds;
+                saveSession(readingSession, snapshotSeconds, keepalive)
+                    .then((result) => {
+                        savedSessionSeconds = Math.max(savedSessionSeconds, snapshotSeconds);
+                        updateSavedTotal(result);
+                        if (sessionSeconds > savedSessionSeconds) {
+                            saveSnapshot(snapshotKey, { seconds: sessionSeconds, savedSeconds: savedSessionSeconds });
+                        } else {
+                            removeSnapshot(snapshotKey);
+                        }
+                        renderReadingTime();
+                    })
+                    .catch((error) => console.error('Could not save reading time.', error))
+                    .finally(() => {
+                        saving = false;
+                        if (saveAgain || sessionSeconds - savedSessionSeconds >= 10) {
+                            saveAgain = false;
+                            saveCurrentReadingTime(false);
+                        }
+                    });
+            };
+
+            const advanceReadingClock = () => {
+                const now = Date.now();
+                if (ready && trackingActive && !document.hidden) {
+                    const elapsed = Math.floor((now - lastTick) / 1000);
+                    if (elapsed > 0) {
+                        sessionSeconds += elapsed;
+                        saveSnapshot(snapshotKey, { seconds: sessionSeconds, savedSeconds: savedSessionSeconds });
+                        renderReadingTime();
+                    }
+                }
+                lastTick = now;
+            };
+
+            const readSessionUrl = 'reading-time.php?post_id=' + encodeURIComponent(postId)
+                + '&reading_session=' + encodeURIComponent(readingSession);
+            fetch(readSessionUrl)
+                .then(async (response) => {
+                    const result = await response.json();
+                    if (!response.ok || !result.ok) {
+                        throw new Error(result.error || 'Could not load saved reading time.');
+                    }
+                    return result;
+                })
+                .then((result) => {
+                    let localSnapshot = { seconds: 0, savedSeconds: 0 };
+                    try {
+                        const parsedSnapshot = JSON.parse(localStorage.getItem(snapshotKey) || '{}');
+                        if (Number.isInteger(parsedSnapshot.seconds) && Number.isInteger(parsedSnapshot.savedSeconds)) {
+                            localSnapshot = parsedSnapshot;
+                        }
+                    } catch (error) {
+                        console.error('Could not restore the local reading-time backup.', error);
+                    }
+                    sessionSeconds = Math.max(Number(result.session_seconds) || 0, localSnapshot.seconds);
+                    savedSessionSeconds = Number(result.session_seconds) || 0;
+                    totalSeconds = Number(result.total_seconds) || 0;
+                    ready = true;
+                    lastTick = Date.now();
+                    if (sessionSeconds > savedSessionSeconds) {
+                        saveSnapshot(snapshotKey, { seconds: sessionSeconds, savedSeconds: savedSessionSeconds });
+                    } else {
+                        removeSnapshot(snapshotKey);
+                    }
+                    renderReadingTime();
+                    if (sessionSeconds > savedSessionSeconds) {
+                        saveCurrentReadingTime(false);
+                    }
+                    syncPendingSnapshots();
+                })
+                .catch((error) => {
+                    console.error('Could not load saved reading time.', error);
+                    readingValue.textContent = 'Unavailable';
+                });
+
+            setInterval(() => {
+                advanceReadingClock();
+                if (sessionSeconds - savedSessionSeconds >= 10) {
+                    saveCurrentReadingTime(false);
+                }
+            }, 1000);
+            document.addEventListener('visibilitychange', () => {
+                advanceReadingClock();
+                if (document.hidden) {
+                    trackingActive = false;
+                    saveCurrentReadingTime(true);
+                } else {
+                    trackingActive = true;
+                    lastTick = Date.now();
+                }
+            });
+            window.addEventListener('pagehide', () => {
+                advanceReadingClock();
+                trackingActive = false;
+                saveCurrentReadingTime(true);
+            });
+            window.addEventListener('pageshow', () => {
+                if (!document.hidden) {
+                    trackingActive = true;
+                    lastTick = Date.now();
+                }
+            });
+        }
+    }
+
+    function formatReadDuration(seconds) {
+        const safeSeconds = Math.max(0, Math.floor(seconds));
+        const hours = Math.floor(safeSeconds / 3600);
+        const minutes = Math.floor((safeSeconds % 3600) / 60);
+        const remainingSeconds = safeSeconds % 60;
+        if (hours > 0) {
+            return hours + ' hr' + (minutes > 0 ? ' ' + minutes + ' min' : '');
+        }
+        if (minutes > 0) {
+            return minutes + ' min' + (remainingSeconds > 0 ? ' ' + remainingSeconds + ' sec' : '');
+        }
+        return remainingSeconds + ' sec';
+    }
     </script>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

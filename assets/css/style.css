@@ -2696,3 +2696,5 @@ html[data-theme="dark"] .status-pending, html[data-theme="dark"] .status-schedul
 html[data-theme="dark"] .status-trash, html[data-theme="dark"] .status-rejected { color: #efa18e; }
 html[data-theme="dark"] .settings-form label, html[data-theme="dark"] .media-search label,
 html[data-theme="dark"] .editor-label, html[data-theme="dark"] .form-stack label { color: var(--muted); }
+.reading-time-actual { display: inline-flex; flex-direction: column; gap: 3px; color: var(--muted); }
+.reading-time-actual strong { color: var(--green); font-family: var(--sans); font-size: 12px; font-weight: 600; }

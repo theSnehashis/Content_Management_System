@@ -23,6 +23,7 @@ if ($title === '' || strlen($title) > 180 || $content === '') {
 }
 
 $pageTitle = $title . ' · Preview';
+$estimatedReadMinutes = max(1, (int) ceil(str_word_count(strip_tags($content)) / 220));
 $activePage = '';
 require __DIR__ . '/includes/header.php';
 ?>
@@ -32,6 +33,7 @@ require __DIR__ . '/includes/header.php';
         <p class="eyebrow"><span class="eyebrow-line"></span><?= h($category) ?></p>
         <h1><?= h($title) ?></h1>
         <?php if ($excerptText !== ''): ?><p class="article-deck"><?= h($excerptText) ?></p><?php endif; ?>
+        <div class="article-byline"><span class="reading-time"><?= $estimatedReadMinutes ?> min read</span></div>
     </header>
     <?php if ($featuredImage !== ''): ?><img class="article-featured-image" src="<?= h($featuredImage) ?>" alt="Featured image for <?= h($title) ?>"><?php endif; ?>
     <div class="article-layout"><div class="article-content"><?= $content ?></div></div>

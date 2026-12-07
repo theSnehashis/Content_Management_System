@@ -26,3 +26,20 @@ foreach ($cases as $input => $expected) {
 }
 
 fwrite(STDOUT, sprintf("CSV formula-safety checks passed (%d cases).\n", count($cases)));
+
+$durationCases = [
+    0 => '0 sec',
+    59 => '59 sec',
+    60 => '1 min',
+    125 => '2 min 5 sec',
+    3600 => '1 hr',
+    3665 => '1 hr 1 min',
+];
+foreach ($durationCases as $seconds => $expected) {
+    if (format_read_duration($seconds) !== $expected) {
+        fwrite(STDERR, "Reading-time formatting check failed.\n");
+        exit(1);
+    }
+}
+
+fwrite(STDOUT, sprintf("Reading-time formatting checks passed (%d cases).\n", count($durationCases)));
