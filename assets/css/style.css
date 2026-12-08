@@ -2698,3 +2698,30 @@ html[data-theme="dark"] .settings-form label, html[data-theme="dark"] .media-sea
 html[data-theme="dark"] .editor-label, html[data-theme="dark"] .form-stack label { color: var(--muted); }
 .reading-time-actual { display: inline-flex; flex-direction: column; gap: 3px; color: var(--muted); }
 .reading-time-actual strong { color: var(--green); font-family: var(--sans); font-size: 12px; font-weight: 600; }
+
+@media (prefers-reduced-motion: no-preference) {
+    ::view-transition-group(root) { animation-duration: 560ms; }
+    ::view-transition-old(root) {
+        z-index: 0;
+        animation: theme-transition-out 260ms ease both;
+    }
+    ::view-transition-new(root) {
+        z-index: 1;
+        animation: theme-transition-reveal 560ms cubic-bezier(.2, .75, .2, 1) both;
+    }
+    .theme-changing,
+    .theme-changing * {
+        transition:
+            color 420ms ease,
+            background-color 420ms ease,
+            border-color 420ms ease,
+            box-shadow 420ms ease !important;
+    }
+}
+@keyframes theme-transition-reveal {
+    from { clip-path: circle(0 at var(--theme-transition-x) var(--theme-transition-y)); }
+    to { clip-path: circle(var(--theme-transition-radius) at var(--theme-transition-x) var(--theme-transition-y)); }
+}
+@keyframes theme-transition-out {
+    to { opacity: .92; }
+}

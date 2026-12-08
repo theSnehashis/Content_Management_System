@@ -24,8 +24,11 @@
     const themeColor = document.querySelector('meta[name="theme-color"]');
 
     if (themeToggle) {
+        const root = document.documentElement;
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
         const syncThemeToggle = () => {
-            const isDark = document.documentElement.dataset.theme === 'dark';
+            const isDark = root.dataset.theme === 'dark';
             const nextTheme = isDark ? 'light' : 'dark';
             const label = `Switch to ${nextTheme} mode`;
             themeToggle.setAttribute('aria-label', label);
@@ -42,9 +45,47 @@
 
         syncThemeToggle();
         themeToggle.addEventListener('click', () => {
-            const nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-            document.documentElement.dataset.theme = nextTheme;
-            syncThemeToggle();
+            const nextTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+            const applyTheme = () => {
+                root.dataset.theme = nextTheme;
+                syncThemeToggle();
+            };
+
+            if (!reducedMotion.matches && typeof document.startViewTransition === 'function') {
+                const bounds = themeToggle.getBoundingClientRect();
+                const x = bounds.left + bounds.width / 2;
+                const y = bounds.top + bounds.height / 2;
+                const radius = Math.max(
+                    Math.hypot(x, y),
+                    Math.hypot(window.innerWidth - x, y),
+                    Math.hypot(x, window.innerHeight - y),
+                    Math.hypot(window.innerWidth - x, window.innerHeight - y)
+                );
+                root.style.setProperty('--theme-transition-x', `${x}px`);
+                root.style.setProperty('--theme-transition-y', `${y}px`);
+                root.style.setProperty('--theme-transition-radius', `${radius}px`);
+
+                const transition = document.startViewTransition(applyTheme);
+                transition.finished.then(
+                    () => {
+                        root.style.removeProperty('--theme-transition-x');
+                        root.style.removeProperty('--theme-transition-y');
+                        root.style.removeProperty('--theme-transition-radius');
+                    },
+                    () => {
+                        root.style.removeProperty('--theme-transition-x');
+                        root.style.removeProperty('--theme-transition-y');
+                        root.style.removeProperty('--theme-transition-radius');
+                    }
+                );
+            } else if (reducedMotion.matches) {
+                applyTheme();
+            } else {
+                root.classList.add('theme-changing');
+                applyTheme();
+                window.setTimeout(() => root.classList.remove('theme-changing'), 480);
+            }
+
             try {
                 localStorage.setItem('fieldnotes-theme', nextTheme);
             } catch (error) {
