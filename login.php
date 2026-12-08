@@ -2,12 +2,14 @@
 declare(strict_types=1);
 require_once __DIR__ . '/includes/bootstrap.php';
 
-if (current_author() !== null) {
-    redirect('dashboard.php');
+$signedInAuthor = current_author();
+if ($signedInAuthor !== null) {
+    redirect($signedInAuthor['role'] === 'editor' ? 'editor.php' : ($signedInAuthor['role'] === 'super_admin' ? 'admin.php' : 'dashboard.php'));
 }
 
 $email = '';
 $error = '';
+$administratorAccount = false;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verify_csrf();
     $email = strtolower(trim((string) ($_POST['email'] ?? '')));
@@ -18,6 +20,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$author || !password_verify($password, (string) $author['password_hash']) || !(bool) $author['is_active']) {
         $error = 'That email and password combination did not match.';
+    } elseif ($author['role'] === 'super_admin') {
+        $administratorAccount = true;
+        $error = 'Administrator accounts use the separate admin sign-in.';
     } else {
         if (password_needs_rehash((string) $author['password_hash'], PASSWORD_DEFAULT)) {
             $rehash = db()->prepare('UPDATE authors SET password_hash = :password_hash WHERE id = :id');
@@ -33,7 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['author_name'] = (string) $author['name'];
         $_SESSION['author_role'] = (string) $author['role'];
         flash('success', 'Welcome back. Your workspace is ready.');
-        redirect($author['role'] === 'super_admin' ? 'admin.php' : ($author['role'] === 'editor' ? 'editor.php' : 'dashboard.php'));
+        redirect($author['role'] === 'editor' ? 'editor.php' : 'dashboard.php');
     }
 }
 
@@ -60,6 +65,7 @@ require __DIR__ . '/includes/header.php';
         </form>
         <p class="auth-switch"><a href="forgot-password.php">Forgot your password?</a></p>
         <p class="auth-switch">New to Fieldnotes? <a href="register.php">Create an account</a></p>
+        <?php if ($administratorAccount): ?><p class="auth-switch"><a href="admin-login.php">Continue to admin sign in</a></p><?php else: ?><p class="auth-switch">Site administrator? <a href="admin-login.php">Admin sign in</a></p><?php endif; ?>
     </div>
 </section>
 <?php require __DIR__ . '/includes/footer.php'; ?>

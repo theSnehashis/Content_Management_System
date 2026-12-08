@@ -6,7 +6,11 @@ $token = (string) ($_GET['token'] ?? $_POST['token'] ?? '');
 $tokenValidFormat = preg_match('/^[a-f0-9]{64}$/', $token) === 1;
 $reset = null;
 if ($tokenValidFormat) {
-    $find = db()->prepare('SELECT id, author_id FROM password_resets WHERE token_hash = :token_hash AND used_at IS NULL AND expires_at > NOW() LIMIT 1');
+    $find = db()->prepare(
+        'SELECT pr.id, pr.author_id, a.role FROM password_resets pr
+         JOIN authors a ON a.id = pr.author_id
+         WHERE pr.token_hash = :token_hash AND pr.used_at IS NULL AND pr.expires_at > NOW() LIMIT 1'
+    );
     $find->execute(['token_hash' => hash('sha256', $token)]);
     $reset = $find->fetch();
 }
@@ -30,7 +34,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo = db();
         $pdo->beginTransaction();
         try {
-            $lock = $pdo->prepare('SELECT id, author_id FROM password_resets WHERE id = :id AND used_at IS NULL AND expires_at > NOW() FOR UPDATE');
+            $lock = $pdo->prepare(
+                'SELECT pr.id, pr.author_id, a.role FROM password_resets pr
+                 JOIN authors a ON a.id = pr.author_id
+                 WHERE pr.id = :id AND pr.used_at IS NULL AND pr.expires_at > NOW() FOR UPDATE'
+            );
             $lock->execute(['id' => $reset['id']]);
             $lockedReset = $lock->fetch();
             if (!$lockedReset) {
@@ -53,7 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     log_activity($pdo, (int) $lockedReset['author_id'], 'password_reset_completed', 'user', (int) $lockedReset['author_id']);
                     $pdo->commit();
                     flash('success', 'Your password has been reset. Sign in with your new password.');
-                    redirect('login.php');
+                    redirect($lockedReset['role'] === 'super_admin' ? 'admin-login.php' : 'login.php');
                 }
             }
         } catch (Throwable $exception) {

@@ -68,6 +68,7 @@ $notice = take_flash();
             <?php if ($author !== null): ?>
                 <a class="<?= $activePage === 'dashboard' ? 'is-active' : '' ?>" href="<?= $author['role'] === 'super_admin' ? 'admin.php' : ($author['role'] === 'editor' ? 'editor.php' : 'dashboard.php') ?>">Workspace</a>
                 <?php if ($author['role'] === 'super_admin'): ?><a class="<?= $activePage === 'admin' ? 'is-active' : '' ?>" href="admin.php">Admin</a><?php elseif ($author['role'] === 'editor'): ?><a class="<?= $activePage === 'admin' ? 'is-active' : '' ?>" href="editor.php">Editorial</a><?php endif; ?>
+                <?php if ($author['role'] !== 'super_admin'): ?><a class="nav-admin" href="admin-login.php">Admin sign in</a><?php endif; ?>
                 <?php if (in_array($author['role'], ['author', 'editor', 'super_admin'], true)): ?><a class="nav-write" href="post-edit.php">Write a story <span aria-hidden="true">↗</span></a><?php endif; ?>
                 <?php if (in_array($author['role'], ['author', 'editor', 'super_admin'], true)): ?><a href="admin-media.php">Media</a><?php endif; ?>
                 <?php
@@ -84,6 +85,7 @@ $notice = take_flash();
                 </form>
             <?php else: ?>
                 <a href="login.php">Author sign in</a>
+                <a class="nav-admin" href="admin-login.php">Admin sign in</a>
                 <a class="nav-write" href="register.php">Become an author <span aria-hidden="true">↗</span></a>
             <?php endif; ?>
         </nav>

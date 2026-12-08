@@ -20,7 +20,7 @@ A responsive editorial blog and author CMS built for PHP, MySQL, and XAMPP. Anyo
    UPDATE authors SET role = 'super_admin' WHERE email = 'you@example.com';
    ```
 
-4. Sign out and sign back in to refresh your session. The **Admin** link will appear in the navigation.
+4. Sign out, then open `http://localhost/cms_blog/admin-login.php` and use the same credentials. The public navigation also shows **Admin sign in**; protected administration pages send signed-out visitors to this portal. Authors and editors continue to use `http://localhost/cms_blog/login.php`.
 
 For an existing database, back it up first. Apply the legacy SQL migrations only when needed: `upgrade_admin.sql` (only if there is no role column), `upgrade_accounts.sql`, `upgrade_moderation.sql` (if the pending review state is missing), and `upgrade_editorial.sql`. Then run these CLI migrations once, in order, from an elevated or otherwise permitted Windows account:
 
@@ -66,6 +66,7 @@ Keep the backup directory restricted to trusted operating-system accounts, copy 
 - Article pages with author attribution, estimated reading time, and total visible time spent per reader. Reading time is saved per browser and survives reloads and revisits.
 - Reader, author, editor, and super-administrator roles with active-account checks.
 - Author registration, sign-in, profile editing, password changes, and expiring one-time password reset tokens.
+- Separate author and administrator sign-in portals; admin sign-in accepts only active super-administrator accounts, while authors and editors use the author portal.
 - Separate reader, author, editor, and super-administrator workspaces.
 - Private author studio with draft/review/published status, post counts, and post management.
 - Authors can create and edit their own drafts, submit work for approval, and delete their own stories.

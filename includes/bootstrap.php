@@ -105,7 +105,12 @@ function author_can_manage_posts(int $authorId): bool
 
 function require_admin(): array
 {
-    $author = require_auth();
+    $author = current_author();
+    if ($author === null) {
+        flash('error', 'Please sign in as an administrator to access this page.');
+        redirect('admin-login.php');
+    }
+
     if (!author_is_admin($author['id'])) {
         forbidden();
     }
