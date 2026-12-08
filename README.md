@@ -78,7 +78,7 @@ Keep the backup directory restricted to trusted operating-system accounts, copy 
 - Uploaded images are limited to JPEG, PNG, and WebP, capped at 5 MB, and stored under a non-executable uploads directory.
 - Administrator dashboard with a prioritized review queue, global post editing/moderation, author search, role management, and account removal.
 - Shared media library with validated image uploads, search, featured-image reuse, reference-aware deletion, and upload metadata.
-- Website branding/contact settings, administrative activity trail, analytics CSV export, newsletter double opt-in, and CLI database backup/recovery.
+- Website branding/contact settings, an independently managed homepage hero image, administrative activity trail, analytics CSV export, newsletter double opt-in, and CLI database backup/recovery.
 - Admin role is assigned explicitly in MySQL; public registration cannot grant administrator access.
 - Prepared SQL statements, HTML output escaping, CSRF checks, and ownership checks.
 - A modern editorial interface across public and workspace pages, with saved light/dark themes and reduced-motion-aware transitions.

@@ -22,16 +22,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $removeLogo = isset($_POST['remove_logo']);
     $removeFavicon = isset($_POST['remove_favicon']);
+    $removeHeroImage = isset($_POST['remove_hero_image']);
     $uploads = [];
-    foreach (['logo' => ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'], 'favicon' => ['image/png' => 'png', 'image/x-icon' => 'ico', 'image/vnd.microsoft.icon' => 'ico']] as $field => $mimeTypes) {
-        if (($field === 'logo' && $removeLogo) || ($field === 'favicon' && $removeFavicon)) {
+    foreach ([
+        'logo' => ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'],
+        'favicon' => ['image/png' => 'png', 'image/x-icon' => 'ico', 'image/vnd.microsoft.icon' => 'ico'],
+        'hero_image' => ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'],
+    ] as $field => $mimeTypes) {
+        if (($field === 'logo' && $removeLogo) || ($field === 'favicon' && $removeFavicon)
+            || ($field === 'hero_image' && $removeHeroImage)) {
             continue;
         }
         if (!isset($_FILES[$field]) || $_FILES[$field]['error'] === UPLOAD_ERR_NO_FILE) {
             continue;
         }
         $file = $_FILES[$field];
-        $maximumSize = $field === 'favicon' ? 524288 : 2097152;
+        $maximumSize = $field === 'favicon' ? 524288 : ($field === 'hero_image' ? 5242880 : 2097152);
         if ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name']) || $file['size'] > $maximumSize) {
             $errors[] = ucfirst($field) . ' upload failed or exceeded its size limit.';
             continue;
@@ -51,6 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $previousBrandPaths = [
             'logo_path' => site_setting('logo_path'),
             'favicon_path' => site_setting('favicon_path'),
+            'hero_image_path' => site_setting('hero_image_path'),
         ];
         try {
             foreach ($uploads as $field => $upload) {
@@ -84,11 +91,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (isset($uploads['favicon'])) {
             $values['favicon_path'] = $uploads['favicon'];
         }
+        if (isset($uploads['hero_image'])) {
+            $values['hero_image_path'] = $uploads['hero_image'];
+        }
         if ($removeLogo) {
             $values['logo_path'] = '';
         }
         if ($removeFavicon) {
             $values['favicon_path'] = '';
+        }
+        if ($removeHeroImage) {
+            $values['hero_image_path'] = '';
         }
         $connection = db();
         try {
@@ -117,6 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $currentBrandPaths = array_values(array_filter([
             (string) ($values['logo_path'] ?? $previousBrandPaths['logo_path']),
             (string) ($values['favicon_path'] ?? $previousBrandPaths['favicon_path']),
+            (string) ($values['hero_image_path'] ?? $previousBrandPaths['hero_image_path']),
         ]));
         foreach (array_unique(array_values($previousBrandPaths)) as $oldPath) {
             if ($oldPath === '' || in_array($oldPath, $currentBrandPaths, true)
@@ -151,6 +165,8 @@ require __DIR__ . '/includes/header.php';
         <?php if (site_setting('logo_path') !== ''): ?><img class="settings-image-preview" src="<?= h(site_setting('logo_path')) ?>" alt="Current logo"><label class="checkbox-label"><input type="checkbox" name="remove_logo" value="1"> Remove current logo</label><?php endif; ?>
         <label>Favicon<input name="favicon" type="file" accept="image/png,image/x-icon"><small>PNG or ICO, up to 512 KB. Leave blank to keep current.</small></label>
         <?php if (site_setting('favicon_path') !== ''): ?><img class="settings-favicon-preview" src="<?= h(site_setting('favicon_path')) ?>" alt="Current favicon"><label class="checkbox-label"><input type="checkbox" name="remove_favicon" value="1"> Remove current favicon</label><?php endif; ?>
+        <label>Homepage hero image<input name="hero_image" type="file" accept="image/png,image/jpeg,image/webp"><small>PNG, JPEG or WebP, up to 5 MB. Leave blank to keep current.</small></label>
+        <?php if (site_setting('hero_image_path') !== ''): ?><img class="settings-image-preview homepage-image-preview" src="<?= h(site_setting('hero_image_path')) ?>" alt="Current homepage hero image"><label class="checkbox-label"><input type="checkbox" name="remove_hero_image" value="1"> Remove current homepage image</label><?php endif; ?>
         <button class="button button-dark" type="submit">Save website settings</button>
     </form>
 </section>

@@ -56,6 +56,7 @@ $defaults = [
     'contact_phone' => '',
     'logo_path' => '',
     'favicon_path' => '',
+    'hero_image_path' => '',
 ];
 $insert = db()->prepare('INSERT IGNORE INTO site_settings (setting_key, setting_value) VALUES (:key, :value)');
 foreach ($defaults as $key => $value) {

@@ -123,7 +123,8 @@ require __DIR__ . '/includes/header.php';
                 <a class="masthead-cta" href="#latest">Explore the journal <span aria-hidden="true">↘</span></a>
             </div>
         </div>
-        <aside class="masthead-manifesto" aria-label="A journal for curious people">
+        <aside class="masthead-manifesto<?= site_setting('hero_image_path') !== '' ? ' has-hero-image' : '' ?>" aria-label="A journal for curious people">
+            <?php if (site_setting('hero_image_path') !== ''): ?><img class="manifesto-image" src="<?= h(site_setting('hero_image_path')) ?>" alt="" fetchpriority="high"><?php endif; ?>
             <span class="manifesto-label">A JOURNAL FOR THE CURIOUS</span>
             <p class="manifesto-type">Look<br><em>closer.</em></p>
             <div class="manifesto-footer"><span>Ideas, people &amp; places</span><span aria-hidden="true">FN—01</span></div>

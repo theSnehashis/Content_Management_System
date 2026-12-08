@@ -95,7 +95,8 @@ INSERT IGNORE INTO site_settings (setting_key, setting_value) VALUES
     ('contact_email', ''),
     ('contact_phone', ''),
     ('logo_path', ''),
-    ('favicon_path', '');
+    ('favicon_path', ''),
+    ('hero_image_path', '');
 
 CREATE TABLE IF NOT EXISTS posts (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT,
