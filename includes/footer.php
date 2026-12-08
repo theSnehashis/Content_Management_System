@@ -126,7 +126,7 @@
                 menuToggle.focus();
             }
         });
-        const desktopLayout = window.matchMedia('(min-width: 701px)');
+        const desktopLayout = window.matchMedia('(min-width: 1025px)');
         const closeOnDesktop = (event) => {
             if (event.matches) {
                 setMenuOpen(false);

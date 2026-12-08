@@ -759,7 +759,7 @@ h1 em { color: #607d66; }
     .stats-grid { gap: 12px; }
     .article-layout { gap: 22px; }
 }
-@media (min-width: 701px) and (max-width: 900px) {
+@media (min-width: 701px) and (max-width: 1024px) {
     .site-header { height: auto; min-height: 76px; }
     .nav-shell {
         display: grid;
