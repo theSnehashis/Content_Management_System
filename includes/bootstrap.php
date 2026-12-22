@@ -419,6 +419,53 @@ function format_read_duration(int $seconds): string
     return $remainingSeconds . ' sec';
 }
 
+function reading_time_minutes(string $content, int $wordsPerMinute = 220): int
+{
+    $plain = trim(strip_tags(html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+    $words = $plain === '' ? 0 : str_word_count($plain);
+    return max(1, (int) ceil($words / max(1, $wordsPerMinute)));
+}
+
+function format_activity_details(string $detailsJson): string
+{
+    $decoded = json_decode($detailsJson, true);
+    if (!is_array($decoded) || $decoded === []) {
+        $trimmed = trim($detailsJson);
+        return $trimmed === '{}' || $trimmed === '[]' ? '—' : $trimmed;
+    }
+
+    $parts = [];
+    foreach ($decoded as $key => $value) {
+        $label = ucfirst(str_replace('_', ' ', (string) $key));
+        if (is_bool($value)) {
+            $parts[] = $label . ': ' . ($value ? 'Yes' : 'No');
+        } elseif (is_scalar($value) || $value === null) {
+            $stringVal = trim((string) ($value ?? ''));
+            if ($stringVal !== '') {
+                $parts[] = $label . ': ' . $stringVal;
+            }
+        }
+    }
+
+    return $parts !== [] ? implode(' · ', $parts) : '—';
+}
+
+function unread_notification_count(int $userId): int
+{
+    $statement = db()->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = :user_id AND is_read = 0');
+    $statement->execute(['user_id' => $userId]);
+    return (int) $statement->fetchColumn();
+}
+
+function absolute_url(string $path = ''): string
+{
+    $base = rtrim(APP_BASE_URL, '/');
+    if ($path === '') {
+        return $base . '/';
+    }
+    return $base . '/' . ltrim($path, '/');
+}
+
 function reading_time_viewer_key(): string
 {
     $cookieName = 'fieldnotes_reader_id';

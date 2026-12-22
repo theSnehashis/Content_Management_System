@@ -1,0 +1,23 @@
+User-agent: *
+Allow: /
+Disallow: /config/
+Disallow: /includes/
+Disallow: /cron/
+Disallow: /tests/
+Disallow: /admin*.php
+Disallow: /dashboard*.php
+Disallow: /editor.php
+Disallow: /post-edit.php
+Disallow: /post-preview.php
+Disallow: /post-delete.php
+Disallow: /post-revision-action.php
+Disallow: /login.php
+Disallow: /register.php
+Disallow: /forgot-password.php
+Disallow: /reset-password.php
+Disallow: /notifications.php
+Disallow: /profile.php
+Disallow: /backup-database.php
+Disallow: /restore-database.php
+
+Sitemap: http://localhost/cms_blog/sitemap.xml

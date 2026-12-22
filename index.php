@@ -25,11 +25,12 @@ foreach (['from' => $from, 'to' => $to] as $filterName => $dateValue) {
 $conditions = ["p.status = 'published'", 'p.published_at <= NOW()'];
 $parameters = [];
 if ($query !== '') {
-    $conditions[] = '(p.title LIKE :title_query OR p.excerpt LIKE :excerpt_query OR p.content LIKE :content_query)';
+    $conditions[] = '(p.title LIKE :title_query OR p.excerpt LIKE :excerpt_query OR p.content LIKE :content_query OR a.name LIKE :author_query)';
     $searchValue = '%' . $query . '%';
     $parameters['title_query'] = $searchValue;
     $parameters['excerpt_query'] = $searchValue;
     $parameters['content_query'] = $searchValue;
+    $parameters['author_query'] = $searchValue;
 }
 if ($category !== '') {
     $conditions[] = 'EXISTS (SELECT 1 FROM post_categories pc_filter JOIN categories c_filter ON c_filter.id = pc_filter.category_id WHERE pc_filter.post_id = p.id AND c_filter.slug = :category_slug)';
@@ -49,7 +50,7 @@ if ($to !== '') {
 }
 $where = implode(' AND ', $conditions);
 
-$count = db()->prepare("SELECT COUNT(*) FROM posts p WHERE $where");
+$count = db()->prepare("SELECT COUNT(*) FROM posts p JOIN authors a ON a.id = p.author_id WHERE $where");
 $count->execute($parameters);
 $totalPosts = (int) $count->fetchColumn();
 $totalPages = max(1, (int) ceil($totalPosts / $perPage));
@@ -106,7 +107,36 @@ $featuredPosts = db()->query(
      ORDER BY published_at DESC, id DESC LIMIT 3"
 )->fetchAll();
 
-$pageTitle = 'Stories';
+$siteName = site_setting('site_name', 'Fieldnotes');
+$siteDescription = site_setting('site_description', 'An independent journal for curious minds.');
+$hasActiveFilters = $query !== '' || $category !== '' || $tag !== '' || $from !== '' || $to !== '';
+$filterUrl = static function (array $overrides = []) use ($query, $category, $tag, $from, $to): string {
+    $params = array_merge([
+        'q' => $query,
+        'category' => $category,
+        'tag' => $tag,
+        'from' => $from,
+        'to' => $to,
+    ], $overrides);
+    $params = array_filter($params, static fn ($value): bool => $value !== '');
+    return 'index.php' . ($params !== [] ? '?' . http_build_query($params) : '') . '#latest';
+};
+
+$pageTitle = $query !== '' ? 'Search: ' . $query : 'Stories';
+$ogType = 'website';
+$canonicalUrl = absolute_url();
+$structuredData = [
+    '@context' => 'https://schema.org',
+    '@type' => 'WebSite',
+    'name' => $siteName,
+    'description' => $siteDescription,
+    'url' => $canonicalUrl,
+    'potentialAction' => [
+        '@type' => 'SearchAction',
+        'target' => absolute_url('index.php?q={search_term_string}'),
+        'query-input' => 'required name=search_term_string',
+    ],
+];
 $activePage = 'home';
 require __DIR__ . '/includes/header.php';
 ?>
@@ -152,18 +182,28 @@ require __DIR__ . '/includes/header.php';
         <span class="result-count"><?= number_format($totalPosts) ?> <?= $totalPosts === 1 ? 'story' : 'stories' ?></span>
     </div>
     <form class="filter-bar discovery-filter" action="index.php#latest" method="get">
-        <label class="search-field"><span class="sr-only">Search stories</span><span class="search-icon" aria-hidden="true">⌕</span><input type="search" name="q" value="<?= h($query) ?>" placeholder="Search ideas, topics, authors…"></label>
+        <label class="search-field"><span class="sr-only">Search stories</span><span class="search-icon" aria-hidden="true">⌕</span><input type="search" id="journal-search-input" name="q" value="<?= h($query) ?>" placeholder="Search ideas, topics, authors…"><kbd class="search-kbd" aria-hidden="true">/</kbd></label>
         <label class="category-select"><span class="sr-only">Filter by category</span><select name="category"><option value="">All categories</option><?php foreach ($categories as $option): ?><option value="<?= h((string) $option['slug']) ?>" <?= $category === $option['slug'] ? 'selected' : '' ?>><?= h((string) $option['name']) ?></option><?php endforeach; ?></select></label>
         <label class="category-select"><span class="sr-only">Filter by tag</span><select name="tag"><option value="">All tags</option><?php foreach ($tags as $option): ?><option value="<?= h((string) $option['slug']) ?>" <?= $tag === $option['slug'] ? 'selected' : '' ?>><?= h((string) $option['name']) ?></option><?php endforeach; ?></select></label>
         <label class="date-filter">From<input type="date" name="from" value="<?= h($from) ?>"></label>
         <label class="date-filter">To<input type="date" name="to" value="<?= h($to) ?>"></label>
         <button class="button button-dark filter-button" type="submit">Search <span aria-hidden="true">↗</span></button>
     </form>
+    <?php if ($hasActiveFilters): ?>
+        <div class="active-filters" aria-label="Active filters">
+            <?php if ($query !== ''): ?><a class="filter-chip" href="<?= h($filterUrl(['q' => ''])) ?>">Search: “<?= h($query) ?>” <span aria-hidden="true">×</span></a><?php endif; ?>
+            <?php if ($category !== ''): ?><a class="filter-chip" href="<?= h($filterUrl(['category' => ''])) ?>">Category: <?= h($category) ?> <span aria-hidden="true">×</span></a><?php endif; ?>
+            <?php if ($tag !== ''): ?><a class="filter-chip" href="<?= h($filterUrl(['tag' => ''])) ?>">Tag: #<?= h($tag) ?> <span aria-hidden="true">×</span></a><?php endif; ?>
+            <?php if ($from !== ''): ?><a class="filter-chip" href="<?= h($filterUrl(['from' => ''])) ?>">From: <?= h($from) ?> <span aria-hidden="true">×</span></a><?php endif; ?>
+            <?php if ($to !== ''): ?><a class="filter-chip" href="<?= h($filterUrl(['to' => ''])) ?>">To: <?= h($to) ?> <span aria-hidden="true">×</span></a><?php endif; ?>
+            <a class="filter-chip-clear" href="index.php#latest">Clear all</a>
+        </div>
+    <?php endif; ?>
 
     <?php if ($posts === []): ?>
-        <div class="empty-state public-empty"><span class="empty-icon" aria-hidden="true">—</span><h3><?= $query !== '' || $category !== '' || $tag !== '' || $from !== '' || $to !== '' ? 'Nothing turned up.' : 'The journal is just getting started.' ?></h3><p><?= $query !== '' || $category !== '' || $tag !== '' || $from !== '' || $to !== '' ? 'Try a different search, or clear the filters to see every story.' : 'There are no published stories yet. Come back soon, or sign in to start writing.' ?></p><?php if ($query !== '' || $category !== '' || $tag !== '' || $from !== '' || $to !== ''): ?><a class="text-link" href="index.php#latest">Clear filters <span aria-hidden="true">↗</span></a><?php endif; ?></div>
+        <div class="empty-state public-empty"><span class="empty-icon" aria-hidden="true">—</span><h3><?= $hasActiveFilters ? 'Nothing turned up.' : 'The journal is just getting started.' ?></h3><p><?= $hasActiveFilters ? 'Try a different search, or clear the filters to see every story.' : 'There are no published stories yet. Come back soon, or sign in to start writing.' ?></p><?php if ($hasActiveFilters): ?><a class="text-link" href="index.php#latest">Clear filters <span aria-hidden="true">↗</span></a><?php endif; ?></div>
     <?php else: ?>
-        <?php $leadWordCount = str_word_count(strip_tags((string) $leadPost['content'])); ?>
+        <?php $leadReadMinutes = reading_time_minutes((string) $leadPost['content']); ?>
         <article class="lead-story">
             <a class="lead-story-art<?= !empty($leadPost['featured_image']) ? ' has-image' : '' ?>" href="<?= h(article_url((string) $leadPost['slug'])) ?>" aria-label="Read <?= h((string) $leadPost['title']) ?>">
                 <?php if (!empty($leadPost['featured_image'])): ?>
@@ -179,7 +219,7 @@ require __DIR__ . '/includes/header.php';
                 <h3><a href="<?= h(article_url((string) $leadPost['slug'])) ?>"><?= h((string) $leadPost['title']) ?></a></h3>
                 <p class="lead-story-excerpt"><?= h((string) $leadPost['excerpt']) ?></p>
                 <div class="lead-story-footer">
-                    <div class="story-byline"><span class="author-avatar"><?= h(strtoupper(substr((string) $leadPost['author_name'], 0, 1))) ?></span><span><?= h((string) $leadPost['author_name']) ?></span><span class="reading-time"><?= max(1, (int) ceil($leadWordCount / 220)) ?> min read</span></div>
+                    <div class="story-byline"><span class="author-avatar"><?= h(strtoupper(substr((string) $leadPost['author_name'], 0, 1))) ?></span><span><?= h((string) $leadPost['author_name']) ?></span><span class="reading-time"><?= $leadReadMinutes ?> min read</span></div>
                     <a class="lead-read-link" href="<?= h(article_url((string) $leadPost['slug'])) ?>">Read the story <span aria-hidden="true">↗</span></a>
                 </div>
             </div>
@@ -188,13 +228,13 @@ require __DIR__ . '/includes/header.php';
             <div class="archive-heading"><span>MORE FROM THE JOURNAL</span><span>CONTINUE READING ↓</span></div>
             <div class="archive-grid">
                 <?php foreach ($archivePosts as $index => $post): ?>
-                    <?php $wordCount = str_word_count(strip_tags((string) $post['content'])); ?>
+                    <?php $readMinutes = reading_time_minutes((string) $post['content']); ?>
                     <article class="archive-story">
                         <div class="story-meta"><span class="story-index">No. <?= str_pad((string) ($offset + $index + 2), 2, '0', STR_PAD_LEFT) ?></span><span><?= h((string) $post['category_names']) ?></span><time><?= h(format_date((string) $post['published_at'])) ?></time></div>
                         <h3><a href="<?= h(article_url((string) $post['slug'])) ?>"><?= h((string) $post['title']) ?></a></h3>
                         <p><?= h((string) $post['excerpt']) ?></p>
                         <?php if ($post['tag_names']): ?><p class="story-tag-list"><?php foreach (explode(', ', (string) $post['tag_names']) as $tagName): ?><span><?= h($tagName) ?></span><?php endforeach; ?></p><?php endif; ?>
-                        <div class="archive-story-footer"><span><?= h((string) $post['author_name']) ?> <span aria-hidden="true">·</span> <?= max(1, (int) ceil($wordCount / 220)) ?> min read</span><a href="<?= h(article_url((string) $post['slug'])) ?>" aria-label="Read <?= h((string) $post['title']) ?>">↗</a></div>
+                        <div class="archive-story-footer"><span><?= h((string) $post['author_name']) ?> <span aria-hidden="true">·</span> <?= $readMinutes ?> min read</span><a href="<?= h(article_url((string) $post['slug'])) ?>" aria-label="Read <?= h((string) $post['title']) ?>">↗</a></div>
                     </article>
                 <?php endforeach; ?>
             </div>

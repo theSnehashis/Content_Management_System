@@ -1,14 +1,30 @@
 <?php
 $siteName = site_setting('site_name', 'Fieldnotes');
+$siteDescription = site_setting('site_description', 'An independent journal for curious minds.');
 $pageTitle = $pageTitle ?? $siteName;
 $activePage = $activePage ?? '';
-$pageMetaDescription = $pageMetaDescription ?? site_setting('site_description', 'An independent journal for curious minds.');
+$pageMetaDescription = $pageMetaDescription ?? $siteDescription;
+$ogType = $ogType ?? 'website';
+$canonicalUrl = $canonicalUrl ?? '';
 $socialImage = $socialImage ?? '';
+$structuredData = $structuredData ?? null;
 $logoPath = site_setting('logo_path');
 $faviconPath = site_setting('favicon_path');
 $styleVersion = (string) filemtime(__DIR__ . '/../assets/css/style.css');
 $author = current_author();
 $notice = take_flash();
+$unreadCount = $author !== null ? unread_notification_count((int) $author['id']) : 0;
+$workspaceHref = 'dashboard.php';
+$workspaceLabel = 'Workspace';
+if ($author !== null) {
+    if ($author['role'] === 'super_admin') {
+        $workspaceHref = 'admin.php';
+        $workspaceLabel = 'Admin';
+    } elseif ($author['role'] === 'editor') {
+        $workspaceHref = 'editor.php';
+        $workspaceLabel = 'Editorial';
+    }
+}
 ?>
 <!doctype html>
 <html lang="en">
@@ -19,14 +35,22 @@ $notice = take_flash();
     <meta name="theme-color" content="#f3f0e8">
     <title><?= h($pageTitle) ?> · <?= h($siteName) ?></title>
     <?php if ($faviconPath !== ''): ?><link rel="icon" href="<?= h($faviconPath) ?>"><?php endif; ?>
+    <?php if ($canonicalUrl !== ''): ?><link rel="canonical" href="<?= h($canonicalUrl) ?>"><?php endif; ?>
+    <link rel="alternate" type="application/rss+xml" title="<?= h($siteName) ?> RSS Feed" href="<?= h(absolute_url('feed.xml')) ?>">
     <meta name="description" content="<?= h($pageMetaDescription) ?>">
-    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="<?= h($siteName) ?>">
+    <meta property="og:type" content="<?= h($ogType) ?>">
     <meta property="og:title" content="<?= h($pageTitle) ?>">
     <meta property="og:description" content="<?= h($pageMetaDescription) ?>">
+    <?php if ($canonicalUrl !== ''): ?><meta property="og:url" content="<?= h($canonicalUrl) ?>"><?php endif; ?>
     <?php if ($socialImage !== ''): ?><meta property="og:image" content="<?= h($socialImage) ?>"><?php endif; ?>
     <meta name="twitter:card" content="<?= $socialImage !== '' ? 'summary_large_image' : 'summary' ?>">
     <meta name="twitter:title" content="<?= h($pageTitle) ?>">
     <meta name="twitter:description" content="<?= h($pageMetaDescription) ?>">
+    <?php if ($socialImage !== ''): ?><meta name="twitter:image" content="<?= h($socialImage) ?>"><?php endif; ?>
+    <?php if (is_array($structuredData)): ?>
+    <script type="application/ld+json"><?= json_encode($structuredData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+    <?php endif; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
@@ -50,6 +74,7 @@ $notice = take_flash();
     <link rel="stylesheet" href="assets/css/style.css?v=<?= h($styleVersion) ?>">
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to content</a>
 <header class="site-header">
     <div class="nav-shell">
         <a class="brand" href="index.php" aria-label="<?= h($siteName) ?> home">
@@ -61,37 +86,38 @@ $notice = take_flash();
         </button>
         <nav class="main-nav" id="main-navigation" aria-label="Main navigation">
             <a class="<?= $activePage === 'home' ? 'is-active' : '' ?>" href="index.php">Stories</a>
-            <button class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false">
-                <span class="theme-toggle-icon" aria-hidden="true">◐</span>
-                <span class="theme-toggle-label">Dark mode</span>
-            </button>
             <?php if ($author !== null): ?>
-                <a class="<?= $activePage === 'dashboard' ? 'is-active' : '' ?>" href="<?= $author['role'] === 'super_admin' ? 'admin.php' : ($author['role'] === 'editor' ? 'editor.php' : 'dashboard.php') ?>">Workspace</a>
-                <?php if ($author['role'] === 'super_admin'): ?><a class="<?= $activePage === 'admin' ? 'is-active' : '' ?>" href="admin.php">Admin</a><?php elseif ($author['role'] === 'editor'): ?><a class="<?= $activePage === 'admin' ? 'is-active' : '' ?>" href="editor.php">Editorial</a><?php endif; ?>
-                <?php if ($author['role'] !== 'super_admin'): ?><a class="nav-admin" href="admin-login.php">Admin sign in</a><?php endif; ?>
-                <?php if (in_array($author['role'], ['author', 'editor', 'super_admin'], true)): ?><a class="nav-write" href="post-edit.php">Write a story <span aria-hidden="true">↗</span></a><?php endif; ?>
-                <?php if (in_array($author['role'], ['author', 'editor', 'super_admin'], true)): ?><a href="admin-media.php">Media</a><?php endif; ?>
-                <?php
-                $unreadCountQuery = db()->prepare('SELECT COUNT(*) FROM notifications WHERE user_id = :user_id AND is_read = 0');
-                $unreadCountQuery->execute(['user_id' => $author['id']]);
-                $unreadCount = (int) $unreadCountQuery->fetchColumn();
-                ?>
-                <a href="notifications.php">Notifications<?= $unreadCount > 0 ? ' (' . $unreadCount . ')' : '' ?></a>
-                <a href="profile.php">Profile</a>
-                <span class="nav-author">Hi, <?= h($author['name']) ?></span>
+                <a class="<?= in_array($activePage, ['dashboard', 'admin'], true) ? 'is-active' : '' ?>" href="<?= h($workspaceHref) ?>"><?= h($workspaceLabel) ?></a>
+                <?php if (in_array($author['role'], ['author', 'editor', 'super_admin'], true)): ?>
+                    <a class="<?= $activePage === 'media' ? 'is-active' : '' ?>" href="admin-media.php">Media</a>
+                <?php endif; ?>
+                <a class="nav-notifications<?= $activePage === 'notifications' ? ' is-active' : '' ?>" href="notifications.php">
+                    Alerts<?php if ($unreadCount > 0): ?><span class="nav-badge" aria-label="<?= $unreadCount ?> unread notifications"><?= $unreadCount ?></span><?php endif; ?>
+                </a>
+                <a class="<?= $activePage === 'profile' ? 'is-active' : '' ?>" href="profile.php">Profile</a>
+                <?php if (in_array($author['role'], ['author', 'editor', 'super_admin'], true)): ?>
+                    <a class="nav-write" href="post-edit.php">Write <span aria-hidden="true">↗</span></a>
+                <?php endif; ?>
                 <form class="nav-form" action="logout.php" method="post">
                     <?= csrf_field() ?>
                     <button class="nav-link-button" type="submit">Sign out</button>
                 </form>
             <?php else: ?>
                 <a href="login.php">Author sign in</a>
-                <a class="nav-admin" href="admin-login.php">Admin sign in</a>
+                <a class="nav-admin" href="admin-login.php">Admin</a>
                 <a class="nav-write" href="register.php">Become an author <span aria-hidden="true">↗</span></a>
             <?php endif; ?>
+            <button class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false">
+                <span class="theme-toggle-icon" aria-hidden="true">◐</span>
+                <span class="theme-toggle-label">Dark mode</span>
+            </button>
         </nav>
     </div>
 </header>
-<main class="page-shell">
+<main class="page-shell" id="main-content" tabindex="-1">
     <?php if ($notice !== null): ?>
-        <div class="flash flash-<?= h($notice['type']) ?>" role="status"><?= h($notice['message']) ?></div>
+        <div class="flash flash-<?= h($notice['type']) ?>" role="status">
+            <span><?= h($notice['message']) ?></span>
+            <button class="flash-dismiss" type="button" aria-label="Dismiss notification">×</button>
+        </div>
     <?php endif; ?>

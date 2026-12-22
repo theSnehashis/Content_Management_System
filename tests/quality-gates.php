@@ -43,3 +43,16 @@ foreach ($durationCases as $seconds => $expected) {
 }
 
 fwrite(STDOUT, sprintf("Reading-time formatting checks passed (%d cases).\n", count($durationCases)));
+
+if (reading_time_minutes('') !== 1 || reading_time_minutes(str_repeat('word ', 441)) !== 3) {
+    fwrite(STDERR, "Reading-time estimate check failed.\n");
+    exit(1);
+}
+fwrite(STDOUT, "Reading-time estimate checks passed.\n");
+
+if (format_activity_details('{}') !== '—'
+    || format_activity_details('{"status":"published","featured":true}') !== 'Status: published · Featured: Yes') {
+    fwrite(STDERR, "Activity details formatting check failed.\n");
+    exit(1);
+}
+fwrite(STDOUT, "Activity details formatting checks passed.\n");

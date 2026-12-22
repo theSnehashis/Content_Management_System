@@ -7,6 +7,7 @@ Options -Indexes
 RewriteEngine On
 RewriteRule ^story/([a-z0-9-]+)/?$ article.php?slug=$1 [L,QSA]
 RewriteRule ^sitemap\.xml$ sitemap.php [L,QSA]
+RewriteRule ^feed\.xml$ feed.php [L,QSA]
 
 ErrorDocument 403 /cms_blog/403.php
 ErrorDocument 404 /cms_blog/404.php

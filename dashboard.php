@@ -95,7 +95,7 @@ require __DIR__ . '/includes/header.php';
                         <td class="post-title-cell">
                             <span class="table-category"><?= h((string) $post['category']) ?></span>
                             <strong><?= h((string) $post['title']) ?></strong>
-                            <?php if ($post['status'] === 'published'): ?><a class="table-view-link" href="article.php?slug=<?= urlencode((string) $post['slug']) ?>" target="_blank" rel="noopener">View story ↗</a><?php endif; ?>
+                            <?php if ($post['status'] === 'published'): ?><a class="table-view-link" href="<?= h(article_url((string) $post['slug'])) ?>" target="_blank" rel="noopener">View story ↗</a><?php endif; ?>
                         </td>
                         <td><span class="status-pill status-<?= h((string) $post['status']) ?>"><?= h($post['status'] === 'pending' ? 'In review' : ucfirst((string) $post['status'])) ?></span></td>
                         <td class="table-date"><?= h(format_date((string) $post['updated_at'])) ?></td>

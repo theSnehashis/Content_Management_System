@@ -4,7 +4,7 @@ require_once __DIR__ . '/includes/bootstrap.php';
 
 $slug = trim((string) ($_GET['slug'] ?? ''));
 $statement = db()->prepare(
-    "SELECT p.*, a.name AS author_name,
+    "SELECT p.*, a.name AS author_name, a.bio AS author_bio, a.website AS author_website,
         COALESCE((SELECT GROUP_CONCAT(c.name ORDER BY c.name SEPARATOR ', ')
             FROM post_categories pc JOIN categories c ON c.id = pc.category_id WHERE pc.post_id = p.id), p.category) AS category_names,
         (SELECT GROUP_CONCAT(t.name ORDER BY t.name SEPARATOR ', ')
@@ -20,6 +20,10 @@ $articleCategories = [];
 $articleTags = [];
 $relatedPosts = [];
 $articleComments = [];
+$prevPost = null;
+$nextPost = null;
+$tocItems = [];
+$renderedContent = '';
 $totalReadSeconds = 0;
 if ($post) {
     $readingViewerKey = reading_time_viewer_key();
@@ -71,6 +75,61 @@ if ($post) {
     );
     $commentQuery->execute(['post_id' => $post['id']]);
     $articleComments = $commentQuery->fetchAll();
+
+    $prevQuery = db()->prepare(
+        "SELECT title, slug, published_at FROM posts
+         WHERE status = 'published' AND published_at <= NOW()
+           AND (published_at < :pub_at OR (published_at = :pub_at_eq AND id < :id))
+         ORDER BY published_at DESC, id DESC LIMIT 1"
+    );
+    $prevQuery->execute([
+        'pub_at' => $post['published_at'],
+        'pub_at_eq' => $post['published_at'],
+        'id' => $post['id'],
+    ]);
+    $prevPost = $prevQuery->fetch() ?: null;
+
+    $nextQuery = db()->prepare(
+        "SELECT title, slug, published_at FROM posts
+         WHERE status = 'published' AND published_at <= NOW()
+           AND (published_at > :pub_at OR (published_at = :pub_at_eq AND id > :id))
+         ORDER BY published_at ASC, id ASC LIMIT 1"
+    );
+    $nextQuery->execute([
+        'pub_at' => $post['published_at'],
+        'pub_at_eq' => $post['published_at'],
+        'id' => $post['id'],
+    ]);
+    $nextPost = $nextQuery->fetch() ?: null;
+
+    if ($post['content_format'] === 'html') {
+        $safeHtml = sanitize_rich_html((string) $post['content']);
+        $usedIds = [];
+        $renderedContent = (string) preg_replace_callback(
+            '/<(h[23])>(.*?)<\/\1>/is',
+            static function (array $matches) use (&$tocItems, &$usedIds): string {
+                $tag = strtolower($matches[1]);
+                $innerHtml = $matches[2];
+                $headingText = trim(html_entity_decode(strip_tags($innerHtml), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                if ($headingText === '') {
+                    return $matches[0];
+                }
+                $baseId = slugify($headingText);
+                $id = $baseId;
+                $suffix = 2;
+                while (isset($usedIds[$id])) {
+                    $id = $baseId . '-' . $suffix;
+                    $suffix++;
+                }
+                $usedIds[$id] = true;
+                $tocItems[] = ['id' => $id, 'text' => $headingText, 'level' => $tag === 'h3' ? 3 : 2];
+                return '<' . $tag . ' id="' . h($id) . '">' . $innerHtml . '</' . $tag . '>';
+            },
+            $safeHtml
+        );
+    } else {
+        $renderedContent = nl2br(h((string) $post['content']));
+    }
 }
 
 if (!$post) {
@@ -84,8 +143,36 @@ $pageMetaDescription = $post
     ? (string) ($post['meta_description'] !== '' ? $post['meta_description'] : $post['excerpt'])
     : 'This journal story is no longer available.';
 $socialImage = $post && !empty($post['featured_image'])
-    ? rtrim(APP_BASE_URL, '/') . '/' . ltrim((string) $post['featured_image'], '/')
+    ? absolute_url((string) $post['featured_image'])
     : '';
+$canonicalUrl = $post ? article_url((string) $post['slug']) : '';
+$ogType = $post ? 'article' : 'website';
+$structuredData = null;
+if ($post) {
+    $structuredData = [
+        '@context' => 'https://schema.org',
+        '@type' => 'Article',
+        'headline' => (string) $post['title'],
+        'description' => $pageMetaDescription,
+        'datePublished' => date(DATE_ATOM, strtotime((string) $post['published_at'])),
+        'dateModified' => date(DATE_ATOM, strtotime((string) $post['updated_at'])),
+        'author' => [
+            '@type' => 'Person',
+            'name' => (string) $post['author_name'],
+        ],
+        'publisher' => [
+            '@type' => 'Organization',
+            'name' => site_setting('site_name', 'Fieldnotes'),
+        ],
+        'mainEntityOfPage' => [
+            '@type' => 'WebPage',
+            '@id' => $canonicalUrl,
+        ],
+    ];
+    if ($socialImage !== '') {
+        $structuredData['image'] = [$socialImage];
+    }
+}
 $activePage = 'home';
 require __DIR__ . '/includes/header.php';
 ?>
@@ -98,9 +185,12 @@ require __DIR__ . '/includes/header.php';
         <a class="button button-dark" href="index.php">Back to the journal</a>
     </section>
 <?php else: ?>
-    <?php $wordCount = str_word_count(strip_tags((string) $post['content'])); ?>
-    <?php $estimatedReadMinutes = max(1, (int) ceil($wordCount / 220)); ?>
-    <article class="article-page">
+    <?php $estimatedReadMinutes = reading_time_minutes((string) $post['content']); ?>
+    <?php $shareUrl = article_url((string) $post['slug']); ?>
+    <?php $authorBio = trim((string) ($post['author_bio'] ?? '')); ?>
+    <?php $authorWebsite = trim((string) ($post['author_website'] ?? '')); ?>
+    <div class="reading-progress" aria-hidden="true"><span class="reading-progress-bar" id="reading-progress-bar"></span></div>
+    <article class="article-page" id="article-body">
         <a class="back-link" href="index.php">← Back to all stories</a>
         <header class="article-header">
             <p class="eyebrow"><span class="eyebrow-line"></span><?= h((string) $post['category_names']) ?></p>
@@ -126,14 +216,54 @@ require __DIR__ . '/includes/header.php';
                     title="Saved for this browser and article">
                     Time spent: <strong id="reading-time-value"><?= h(format_read_duration($totalReadSeconds)) ?></strong>
                 </span>
+                <?php if (count($tocItems) >= 2): ?>
+                    <nav class="article-toc" aria-label="Table of contents">
+                        <span class="eyebrow">Sections</span>
+                        <?php foreach ($tocItems as $tocItem): ?>
+                            <a class="<?= $tocItem['level'] === 3 ? 'toc-sub' : '' ?>" href="<?= h($shareUrl) ?>#<?= h($tocItem['id']) ?>"><?= h($tocItem['text']) ?></a>
+                        <?php endforeach; ?>
+                    </nav>
+                <?php endif; ?>
+                <div class="share-toolbar" aria-label="Share this story">
+                    <span class="eyebrow">Share</span>
+                    <button class="share-button" type="button" id="copy-article-link" data-url="<?= h($shareUrl) ?>">Copy link</button>
+                    <a class="share-button" href="mailto:?subject=<?= rawurlencode((string) $post['title']) ?>&amp;body=<?= rawurlencode($shareUrl) ?>">Email</a>
+                </div>
             </aside>
-            <div class="article-content"><?= $post['content_format'] === 'html' ? sanitize_rich_html((string) $post['content']) : nl2br(h((string) $post['content'])) ?></div>
+            <div class="article-content"><?= $renderedContent ?></div>
         </div>
         <?php if ($articleCategories !== [] || $articleTags !== []): ?>
             <div class="article-taxonomy">
                 <?php foreach ($articleCategories as $item): ?><a href="<?= h(rtrim(APP_BASE_URL, '/') . '/index.php?category=' . urlencode((string) $item['slug']) . '#latest') ?>"><?= h((string) $item['name']) ?></a><?php endforeach; ?>
                 <?php foreach ($articleTags as $item): ?><a href="<?= h(rtrim(APP_BASE_URL, '/') . '/index.php?tag=' . urlencode((string) $item['slug']) . '#latest') ?>">#<?= h((string) $item['name']) ?></a><?php endforeach; ?>
             </div>
+        <?php endif; ?>
+        <section class="author-bio-card" aria-label="About the author">
+            <span class="author-avatar author-avatar-large"><?= h(strtoupper(substr((string) $post['author_name'], 0, 1))) ?></span>
+            <div>
+                <p class="eyebrow">Written by</p>
+                <h3><?= h((string) $post['author_name']) ?></h3>
+                <p><?= $authorBio !== '' ? h($authorBio) : 'Contributor at ' . h(site_setting('site_name', 'Fieldnotes')) . '.' ?></p>
+                <?php if ($authorWebsite !== '' && preg_match('/^https?:\/\//i', $authorWebsite)): ?>
+                    <a class="text-link" href="<?= h($authorWebsite) ?>" target="_blank" rel="noopener noreferrer">Visit website <span aria-hidden="true">↗</span></a>
+                <?php endif; ?>
+            </div>
+        </section>
+        <?php if ($prevPost !== null || $nextPost !== null): ?>
+            <nav class="article-prev-next" aria-label="More stories">
+                <?php if ($prevPost !== null): ?>
+                    <a class="prev-next-card prev-card" href="<?= h(article_url((string) $prevPost['slug'])) ?>">
+                        <span>← Previous story</span>
+                        <strong><?= h((string) $prevPost['title']) ?></strong>
+                    </a>
+                <?php else: ?><div></div><?php endif; ?>
+                <?php if ($nextPost !== null): ?>
+                    <a class="prev-next-card next-card" href="<?= h(article_url((string) $nextPost['slug'])) ?>">
+                        <span>Next story →</span>
+                        <strong><?= h((string) $nextPost['title']) ?></strong>
+                    </a>
+                <?php endif; ?>
+            </nav>
         <?php endif; ?>
         <?php if ($relatedPosts !== []): ?>
             <section class="related-stories"><h2>Related stories</h2><div class="related-story-grid">
@@ -168,6 +298,54 @@ require __DIR__ . '/includes/header.php';
         </section>
     </article>
     <script>
+    const progressBar = document.getElementById('reading-progress-bar');
+    const articleBody = document.getElementById('article-body');
+    if (progressBar && articleBody) {
+        let ticking = false;
+        const updateProgress = () => {
+            const rect = articleBody.getBoundingClientRect();
+            const total = Math.max(1, articleBody.offsetHeight - window.innerHeight * 0.65);
+            const progress = Math.min(1, Math.max(0, -rect.top / total));
+            progressBar.style.transform = `scaleX(${progress.toFixed(4)})`;
+            ticking = false;
+        };
+        window.addEventListener('scroll', () => {
+            if (!ticking) {
+                ticking = true;
+                requestAnimationFrame(updateProgress);
+            }
+        }, { passive: true });
+        updateProgress();
+    }
+
+    const copyLinkBtn = document.getElementById('copy-article-link');
+    if (copyLinkBtn) {
+        copyLinkBtn.addEventListener('click', async () => {
+            const url = copyLinkBtn.dataset.url || window.location.href;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(url);
+                } else {
+                    const helper = document.createElement('input');
+                    helper.value = url;
+                    document.body.appendChild(helper);
+                    helper.select();
+                    document.execCommand('copy');
+                    helper.remove();
+                }
+                const original = copyLinkBtn.textContent;
+                copyLinkBtn.textContent = 'Copied ✓';
+                copyLinkBtn.classList.add('is-copied');
+                window.setTimeout(() => {
+                    copyLinkBtn.textContent = original;
+                    copyLinkBtn.classList.remove('is-copied');
+                }, 2000);
+            } catch (error) {
+                copyLinkBtn.textContent = 'Failed';
+            }
+        });
+    }
+
     document.querySelectorAll('.reply-comment').forEach((button) => {
         button.addEventListener('click', () => {
             document.getElementById('comment-parent-id').value = button.dataset.parentId;
