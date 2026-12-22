@@ -128,6 +128,7 @@ $filterUrl = static function (array $overrides = []) use ($query, $category, $ta
 $pageTitle = $query !== '' ? 'Search: ' . $query : 'Stories';
 $ogType = 'website';
 $canonicalUrl = absolute_url();
+$preloadHeroImage = site_setting('hero_image_path');
 $structuredData = [
     '@context' => 'https://schema.org',
     '@type' => 'WebSite',

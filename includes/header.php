@@ -35,6 +35,7 @@ if ($author !== null) {
     <base href="<?= h(rtrim(APP_BASE_URL, '/') . '/') ?>">
     <meta name="theme-color" content="#f3f0e8">
     <link rel="manifest" href="manifest.json">
+    <?php if (!empty($preloadHeroImage)): ?><link rel="preload" as="image" href="<?= h($preloadHeroImage) ?>" fetchpriority="high"><?php endif; ?>
     <title><?= h($pageTitle) ?> · <?= h($siteName) ?></title>
     <?php if ($faviconPath !== ''): ?><link rel="icon" href="<?= h($faviconPath) ?>"><?php endif; ?>
     <?php if ($canonicalUrl !== ''): ?><link rel="canonical" href="<?= h($canonicalUrl) ?>"><?php endif; ?>

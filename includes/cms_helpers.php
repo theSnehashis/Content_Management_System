@@ -289,12 +289,27 @@ function optimize_uploaded_image(string $sourcePath, string $destPath, int $maxW
 
     $webpTarget = preg_replace('/\.(jpe?g|png)$/i', '.webp', $destPath) ?: $destPath;
     if (function_exists('imagewebp') && @imagewebp($canvas, $webpTarget, $quality)) {
+        $variants = [];
+        foreach ([640, 1080] as $vw) {
+            if ($newWidth > $vw) {
+                $vh = (int) round(($newHeight / $newWidth) * $vw);
+                $vCanvas = imagecreatetruecolor($vw, $vh);
+                imagealphablending($vCanvas, false);
+                imagesavealpha($vCanvas, true);
+                imagecopyresampled($vCanvas, $src, 0, 0, 0, 0, $vw, $vh, $origWidth, $origHeight);
+                $vPath = preg_replace('/\.webp$/i', "-{$vw}w.webp", $webpTarget) ?: '';
+                if ($vPath !== '' && @imagewebp($vCanvas, $vPath, $quality)) {
+                    $variants[$vw] = $vPath;
+                }
+                imagedestroy($vCanvas);
+            }
+        }
         if ($webpTarget !== $destPath && is_file($destPath)) {
             @unlink($destPath);
         }
         imagedestroy($src);
         imagedestroy($canvas);
-        return ['optimized' => true, 'path' => $webpTarget, 'width' => $newWidth, 'height' => $newHeight, 'mime' => 'image/webp'];
+        return ['optimized' => true, 'path' => $webpTarget, 'width' => $newWidth, 'height' => $newHeight, 'mime' => 'image/webp', 'variants' => $variants];
     }
 
     imagedestroy($src);

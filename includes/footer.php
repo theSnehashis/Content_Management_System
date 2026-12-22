@@ -551,6 +551,99 @@
         }
     }
 
+    // Haptic-style magnetic hover on primary CTAs (desktop pointer only)
+    if (window.matchMedia('(pointer: fine)').matches && !prefersReduced) {
+        document.querySelectorAll('.masthead-cta, .newsletter-footer .button-dark, .nav-write').forEach((el) => {
+            el.addEventListener('pointermove', (e) => {
+                const r = el.getBoundingClientRect();
+                const dx = ((e.clientX - (r.left + r.width / 2)) / (r.width / 2)) * 3;
+                const dy = ((e.clientY - (r.top + r.height / 2)) / (r.height / 2)) * 2.5;
+                el.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+            });
+            el.addEventListener('pointerleave', () => {
+                el.style.transform = '';
+            });
+        });
+    }
+
+    // AJAX instant filtering for Topic pills & filter bar dropdowns on homepage
+    const latestSection = document.getElementById('latest');
+    const swapLatestFromUrl = async (targetUrl, push = true) => {
+        if (!latestSection) return;
+        latestSection.classList.add('is-filtering');
+        try {
+            const res = await fetch(targetUrl, { headers: { 'X-Requested-With': 'fetch' } });
+            const html = await res.text();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const newLatest = doc.getElementById('latest');
+            const newTopics = doc.querySelector('.quick-topics');
+            const curTopics = document.querySelector('.quick-topics');
+            if (newLatest) {
+                latestSection.innerHTML = newLatest.innerHTML;
+                if (newTopics && curTopics) curTopics.innerHTML = newTopics.innerHTML;
+                if (push) history.pushState({}, '', targetUrl);
+                latestSection.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' });
+                bindFilterListeners();
+            }
+        } catch (e) {
+            window.location.href = targetUrl;
+        } finally {
+            latestSection.classList.remove('is-filtering');
+        }
+    };
+    const bindFilterListeners = () => {
+        document.querySelectorAll('.quick-topics a.topic-pill, .active-filters a').forEach((link) => {
+            if (link.dataset.ajaxBound) return;
+            link.dataset.ajaxBound = '1';
+            link.addEventListener('click', (e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                e.preventDefault();
+                swapLatestFromUrl(link.href);
+            });
+        });
+        const filterForm = document.querySelector('#latest form.discovery-filter');
+        if (filterForm && !filterForm.dataset.ajaxBound) {
+            filterForm.dataset.ajaxBound = '1';
+            filterForm.querySelectorAll('select, input[type="date"]').forEach((ctrl) => {
+                ctrl.addEventListener('change', () => filterForm.requestSubmit());
+            });
+            filterForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const params = new URLSearchParams(new FormData(filterForm));
+                swapLatestFromUrl('index.php?' + params.toString() + '#latest');
+            });
+        }
+    };
+    if (latestSection) {
+        bindFilterListeners();
+        window.addEventListener('popstate', () => swapLatestFromUrl(window.location.href, false));
+    }
+
+    // Inline Footnote hover citation popovers
+    const footnoteRefs = document.querySelectorAll('a[href^="#fn-"], a[href^="#footnote-"]');
+    if (footnoteRefs.length > 0) {
+        const popover = document.createElement('div');
+        popover.className = 'fn-popover';
+        popover.hidden = true;
+        document.body.appendChild(popover);
+        footnoteRefs.forEach((ref) => {
+            const targetId = (ref.getAttribute('href') || '').slice(1);
+            const note = document.getElementById(targetId);
+            if (!note) return;
+            const showPop = () => {
+                const r = ref.getBoundingClientRect();
+                popover.textContent = (note.textContent || '').trim();
+                popover.hidden = false;
+                popover.style.left = `${Math.min(window.innerWidth - 316, Math.max(12, r.left))}px`;
+                popover.style.top = `${Math.max(12, r.top - popover.offsetHeight - 10)}px`;
+            };
+            ref.addEventListener('mouseenter', showPop);
+            ref.addEventListener('focus', showPop);
+            ref.addEventListener('mouseleave', () => { popover.hidden = true; });
+            ref.addEventListener('blur', () => { popover.hidden = true; });
+        });
+    }
+
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
         return;
     }

@@ -239,6 +239,7 @@ require __DIR__ . '/includes/header.php';
     $articleLang = (string) ($post['lang'] ?? 'en');
     ?>
     <div class="reading-progress" aria-hidden="true"><span class="reading-progress-bar" id="reading-progress-bar"></span></div>
+    <div class="minutes-left-pill" id="minutes-left-pill" data-total-minutes="<?= $estimatedReadMinutes ?>" aria-live="off" hidden><?= $estimatedReadMinutes ?> min left</div>
     <article class="article-page" id="article-body" lang="<?= h($articleLang) ?>">
         <a class="back-link" href="index.php">← Back to all stories</a>
         <header class="article-header">
@@ -418,14 +419,21 @@ require __DIR__ . '/includes/header.php';
     </article>
     <script>
     const progressBar = document.getElementById('reading-progress-bar');
+    const minutesPill = document.getElementById('minutes-left-pill');
     const articleBody = document.getElementById('article-body');
     if (progressBar && articleBody) {
+        const totalEstMinutes = Number(minutesPill?.dataset.totalMinutes || 1);
         let ticking = false;
         const updateProgress = () => {
             const rect = articleBody.getBoundingClientRect();
             const total = Math.max(1, articleBody.offsetHeight - window.innerHeight * 0.65);
             const progress = Math.min(1, Math.max(0, -rect.top / total));
             progressBar.style.transform = `scaleX(${progress.toFixed(4)})`;
+            if (minutesPill) {
+                minutesPill.hidden = window.scrollY < 160;
+                const minsLeft = Math.ceil(totalEstMinutes * (1 - progress));
+                minutesPill.textContent = progress >= 0.96 ? 'Finished ✓' : `${Math.max(1, minsLeft)} min left`;
+            }
             ticking = false;
         };
         window.addEventListener('scroll', () => {
