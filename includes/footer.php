@@ -342,6 +342,16 @@
         });
     }
 
+    if (window.matchMedia('(pointer: fine)').matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.querySelectorAll('.featured-editorial-card, .archive-story.magazine-card, .popular-story, .stat-card').forEach((card) => {
+            card.addEventListener('pointermove', (event) => {
+                const rect = card.getBoundingClientRect();
+                card.style.setProperty('--spot-x', `${event.clientX - rect.left}px`);
+                card.style.setProperty('--spot-y', `${event.clientY - rect.top}px`);
+            });
+        });
+    }
+
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
         return;
     }

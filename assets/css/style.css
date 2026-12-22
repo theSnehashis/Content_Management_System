@@ -4275,3 +4275,304 @@ html[data-theme="dark"] .serp-title { color: #8ab4f8; }
 .post-table-wrap {
     overflow: hidden;
 }
+
+/* ==========================================================================
+   FIELDNOTES — VERSION 2 AESTHETIC
+   Atmospheric warmth · Floating pill nav · Tinted depth · Editorial cinema
+   ========================================================================== */
+
+:root {
+    --v2-shadow-sm: 0 2px 8px rgba(27, 36, 31, .04), 0 8px 20px rgba(27, 36, 31, .04);
+    --v2-shadow-md: 0 6px 18px rgba(27, 36, 31, .06), 0 20px 44px rgba(27, 36, 31, .07);
+    --v2-shadow-lg: 0 12px 32px rgba(27, 36, 31, .09), 0 32px 72px rgba(27, 36, 31, .11);
+    --v2-glow: rgba(212, 167, 86, .16);
+    --v2-sage-glow: rgba(45, 76, 62, .08);
+    --v2-border: rgba(27, 36, 31, .09);
+    --v2-surface-glass: rgba(252, 250, 245, .78);
+}
+
+html[data-theme="dark"] {
+    --v2-shadow-sm: 0 4px 14px rgba(0, 0, 0, .28);
+    --v2-shadow-md: 0 12px 34px rgba(0, 0, 0, .38);
+    --v2-shadow-lg: 0 20px 58px rgba(0, 0, 0, .5);
+    --v2-glow: rgba(214, 173, 102, .12);
+    --v2-sage-glow: rgba(65, 110, 90, .14);
+    --v2-border: rgba(242, 238, 229, .1);
+    --v2-surface-glass: rgba(22, 30, 26, .78);
+}
+
+/* Warm brass text selection */
+::selection {
+    background: rgba(212, 167, 86, .34);
+    color: var(--ink);
+}
+html[data-theme="dark"] ::selection {
+    background: rgba(214, 173, 102, .32);
+    color: #fcfaf5;
+}
+
+/* Refined custom scrollbar */
+@media (pointer: fine) {
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: var(--paper); }
+    ::-webkit-scrollbar-thumb {
+        background: color-mix(in srgb, var(--muted) 35%, transparent);
+        border: 3px solid var(--paper);
+        border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        background: color-mix(in srgb, var(--green) 55%, transparent);
+    }
+}
+
+/* Atmospheric multi-layered ambient canvas */
+body {
+    background-color: var(--paper);
+    background-image:
+        radial-gradient(ellipse 68% 48% at 14% -6%, var(--v2-glow), transparent 62%),
+        radial-gradient(ellipse 56% 42% at 88% 4%, var(--v2-sage-glow), transparent 60%);
+    background-attachment: fixed;
+}
+
+/* Floating detached glassmorphic pill navigation bar */
+.site-header {
+    position: sticky;
+    top: 14px;
+    z-index: 40;
+    height: auto;
+    margin: 14px auto 0;
+    width: min(1240px, calc(100% - 32px));
+    padding: 0;
+    border: 1px solid var(--v2-border) !important;
+    border-radius: 999px;
+    background: var(--v2-surface-glass) !important;
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    box-shadow: var(--v2-shadow-sm);
+    transition: box-shadow .28s ease, background-color .28s ease, border-color .28s ease;
+}
+.site-header .nav-shell {
+    width: 100%;
+    height: 62px;
+    padding: 0 12px 0 20px;
+}
+.main-nav > a:not(.nav-write) {
+    position: relative;
+    padding: 6px 2px;
+}
+.main-nav > a:not(.nav-write)::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1.5px;
+    border-radius: 999px;
+    background: var(--green);
+    transform: scaleX(0);
+    transform-origin: center;
+    transition: transform .22s cubic-bezier(.16, 1, .3, 1);
+}
+.main-nav > a:not(.nav-write):hover::after,
+.main-nav > a.is-active:not(.nav-write)::after {
+    transform: scaleX(1);
+}
+.nav-write {
+    padding: 9px 18px !important;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--green) 32%, transparent);
+    transition: transform .2s ease, box-shadow .2s ease, background-color .2s ease !important;
+}
+.nav-write:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--green) 42%, transparent);
+}
+
+/* Sculptural Hero Masthead & smooth entrance */
+.hero.editorial-masthead {
+    margin-top: 26px;
+}
+.masthead-topline,
+.masthead-bottom {
+    border-color: var(--v2-border);
+}
+.editorial-masthead h1 {
+    letter-spacing: -.065em;
+    line-height: .88;
+}
+.masthead-manifesto {
+    border: 1px solid rgba(255, 255, 255, .12);
+    box-shadow: var(--v2-shadow-lg) !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .editorial-masthead .masthead-topline {
+        animation: v2-rise .55s cubic-bezier(.16, 1, .3, 1) both;
+    }
+    .editorial-masthead .hero-copy {
+        animation: v2-rise .7s cubic-bezier(.16, 1, .3, 1) .06s both;
+    }
+    .editorial-masthead .masthead-manifesto {
+        animation: v2-rise .82s cubic-bezier(.16, 1, .3, 1) .14s both;
+    }
+}
+@keyframes v2-rise {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Pointer-tracking spotlight sheen on cards */
+.featured-editorial-card,
+.archive-story.magazine-card,
+.popular-story,
+.related-story,
+.lead-story,
+.stat-card,
+.admin-shortcut {
+    position: relative;
+    border-color: var(--v2-border) !important;
+    box-shadow: var(--v2-shadow-sm);
+    transition: transform .3s cubic-bezier(.16, 1, .3, 1), box-shadow .3s ease, border-color .3s ease !important;
+}
+.featured-editorial-card::after,
+.archive-story.magazine-card::after,
+.popular-story::after,
+.stat-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    border-radius: inherit;
+    background: radial-gradient(360px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(212, 167, 86, .11), transparent 60%);
+    transition: opacity .3s ease;
+}
+.featured-editorial-card:hover::after,
+.archive-story.magazine-card:hover::after,
+.popular-story:hover::after,
+.stat-card:hover::after {
+    opacity: 1;
+}
+.featured-editorial-card:hover,
+.archive-story.magazine-card:hover,
+.popular-story:hover,
+.related-story:hover,
+.lead-story:hover,
+.stat-card:hover,
+.admin-shortcut:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--v2-shadow-md);
+    border-color: color-mix(in srgb, var(--orange) 42%, var(--v2-border)) !important;
+}
+
+/* Refined diamond section divider */
+.archive-heading {
+    align-items: center;
+    border-color: var(--v2-border);
+    padding-bottom: 14px;
+}
+.archive-heading > span:first-child::before {
+    content: "◆";
+    margin-right: 8px;
+    color: var(--orange);
+    font-size: 8px;
+    vertical-align: middle;
+}
+
+/* Editorial Pull-Quote Interlude — framed sanctuary card */
+.editorial-interlude {
+    margin: 72px 0 0;
+    padding: clamp(48px, 7vw, 80px) clamp(28px, 6vw, 72px);
+    border: 1px solid var(--v2-border) !important;
+    background:
+        radial-gradient(ellipse 60% 70% at 50% 0%, var(--v2-glow), transparent 68%),
+        var(--white);
+    box-shadow: var(--v2-shadow-sm);
+}
+
+/* Floating glass article aside dock */
+.article-aside {
+    padding: 22px;
+    border: 1px solid var(--v2-border);
+    border-radius: var(--radius-lg);
+    background: var(--v2-surface-glass);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: var(--v2-shadow-sm);
+}
+
+/* Article featured image cinema frame */
+.article-featured-image {
+    border: 1px solid var(--v2-border);
+    box-shadow: var(--v2-shadow-lg) !important;
+}
+
+/* Filter bar elevated pill strip */
+.filter-bar.discovery-filter {
+    padding: 8px;
+    border: 1px solid var(--v2-border);
+    border-radius: 18px;
+    background: var(--v2-surface-glass);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: var(--v2-shadow-sm);
+}
+.filter-bar.discovery-filter .search-field,
+.filter-bar.discovery-filter .category-select select,
+.filter-bar.discovery-filter .date-filter {
+    border-color: transparent;
+    background: var(--white);
+}
+.filter-bar.discovery-filter .search-field:focus-within,
+.filter-bar.discovery-filter .category-select select:focus,
+.filter-bar.discovery-filter .date-filter:focus-within {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 14%, transparent);
+}
+
+/* Polished tables across dashboards */
+.post-table-wrap {
+    border-color: var(--v2-border) !important;
+    box-shadow: var(--v2-shadow-sm);
+}
+.post-table th {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 9.5px;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    padding-top: 14px;
+    padding-bottom: 14px;
+}
+.post-table td {
+    padding-top: 16px;
+    padding-bottom: 16px;
+    transition: background-color .16s ease;
+}
+
+/* Mobile floating header adaptation */
+@media (max-width: 1024px) {
+    .site-header {
+        top: 10px;
+        width: calc(100% - 20px);
+        border-radius: 20px;
+    }
+    .site-header .nav-shell {
+        height: 58px;
+        padding: 0 14px;
+    }
+    .main-nav {
+        border-radius: 16px;
+        box-shadow: var(--v2-shadow-lg);
+    }
+}
+@media (max-width: 780px) {
+    .filter-bar.discovery-filter {
+        padding: 10px;
+        border-radius: 16px;
+    }
+    .article-aside {
+        padding: 18px;
+    }
+}
+@media print {
+    body { background: #fff !important; }
+    .site-header, .editorial-interlude { display: none !important; }
+}
