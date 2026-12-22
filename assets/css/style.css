@@ -4731,3 +4731,145 @@ body {
     .author-hero-card { flex-direction: column; text-align: center; padding: 24px; }
     .author-hero-links { justify-content: center; }
 }
+
+/* ==========================================================================
+   CMS v4 Enterprise Components
+   ========================================================================== */
+.shortcuts-list {
+    padding: 12px 18px 18px;
+    display: grid;
+    gap: 10px;
+}
+.shortcuts-list > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--ink);
+}
+.shortcuts-list kbd {
+    padding: 3px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--paper);
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+/* Audio narration mini player */
+.audio-player-mini {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+}
+.audio-controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+}
+.tts-rate-select {
+    height: 28px;
+    padding: 0 6px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--white);
+    color: var(--ink);
+    font-size: 11px;
+}
+
+/* Paywall card */
+.paywall-preview {
+    mask-image: linear-gradient(to bottom, #000 35%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent 100%);
+    margin-bottom: 12px;
+}
+.paywall-card {
+    padding: 34px 28px;
+    text-align: center;
+    border: 1px solid var(--v2-border);
+    border-radius: var(--radius-xl);
+    background: var(--white);
+    box-shadow: var(--v2-shadow-md);
+}
+.paywall-card h3 {
+    margin: 6px 0 8px;
+    font-family: var(--serif);
+    font-size: 26px;
+    font-weight: 500;
+}
+.paywall-card p {
+    color: var(--muted);
+    font-size: 14px;
+    max-width: 440px;
+    margin: 0 auto 18px;
+}
+.lang-badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 9px;
+}
+
+/* Revision Diff Viewer */
+.diff-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+.diff-body {
+    line-height: 1.7;
+    font-size: 14px;
+    color: var(--ink);
+}
+.diff-ins {
+    background: rgba(46, 160, 67, .22);
+    text-decoration: none;
+    padding: 1px 3px;
+    border-radius: 3px;
+}
+.diff-del {
+    background: rgba(207, 34, 46, .18);
+    text-decoration: line-through;
+    padding: 1px 3px;
+    border-radius: 3px;
+}
+
+/* Homepage Layout Builder */
+.layout-blocks-list {
+    display: grid;
+    gap: 10px;
+}
+.layout-block-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    border: 1px solid var(--v2-border);
+    border-radius: var(--radius-md);
+    background: var(--paper);
+    cursor: grab;
+    transition: box-shadow .18s ease, transform .18s ease;
+}
+.layout-block-row.is-dragging {
+    opacity: .55;
+    box-shadow: var(--v2-shadow-md);
+}
+.layout-drag-handle {
+    color: var(--muted);
+    font-size: 18px;
+    user-select: none;
+}
+.layout-block-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+@media (max-width: 780px) {
+    .diff-grid { grid-template-columns: 1fr; }
+}

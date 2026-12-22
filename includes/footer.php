@@ -17,10 +17,17 @@
         </div>
         <nav class="footer-col" aria-label="Journal links">
             <span class="footer-col-title">Journal</span>
-            <a href="index.php">All stories</a>
-            <a href="index.php#latest">Search archive</a>
-            <a href="feed.xml">RSS feed</a>
-            <a href="sitemap.xml">Sitemap</a>
+            <?php $footerMenu = get_menu_items('footer'); ?>
+            <?php if ($footerMenu !== []): ?>
+                <?php foreach ($footerMenu as $fm): ?>
+                    <a href="<?= h((string) $fm['url']) ?>"<?= !empty($fm['open_new_tab']) ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= h((string) $fm['label']) ?></a>
+                <?php endforeach; ?>
+            <?php else: ?>
+                <a href="index.php">All stories</a>
+                <a href="index.php#latest">Search archive</a>
+                <a href="feed.xml">RSS feed</a>
+                <a href="sitemap.xml">Sitemap</a>
+            <?php endif; ?>
         </nav>
         <nav class="footer-col" aria-label="Contributor links">
             <span class="footer-col-title">Contributors</span>
@@ -50,6 +57,24 @@
             <span><kbd>↑</kbd> <kbd>↓</kbd> navigate</span>
             <span><kbd>↵</kbd> open story</span>
             <span><kbd>ESC</kbd> close</span>
+        </div>
+    </div>
+</div>
+<div class="command-palette" id="shortcuts-modal" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" hidden>
+    <div class="command-palette-backdrop" data-close-shortcuts></div>
+    <div class="command-palette-panel" style="max-width:460px;">
+        <div class="command-palette-input-row">
+            <strong style="font-family:var(--serif);font-size:20px;flex:1;">Keyboard shortcuts</strong>
+            <button type="button" class="command-palette-close" data-close-shortcuts aria-label="Close shortcuts">ESC</button>
+        </div>
+        <div class="shortcuts-list">
+            <div><span>Open live search</span><kbd>Ctrl / ⌘</kbd> <kbd>K</kbd></div>
+            <div><span>Focus journal search</span><kbd>/</kbd></div>
+            <div><span>Go to homepage</span><kbd>g</kbd> <kbd>h</kbd></div>
+            <div><span>Go to saved reading list</span><kbd>g</kbd> <kbd>s</kbd></div>
+            <div><span>Go to admin / workspace</span><kbd>g</kbd> <kbd>a</kbd></div>
+            <div><span>Write a new story</span><kbd>n</kbd></div>
+            <div><span>Show this guide</span><kbd>?</kbd></div>
         </div>
     </div>
 </div>
@@ -349,6 +374,44 @@
                 card.style.setProperty('--spot-x', `${event.clientX - rect.left}px`);
                 card.style.setProperty('--spot-y', `${event.clientY - rect.top}px`);
             });
+        });
+    }
+
+    // Keyboard shortcuts guide (?) + vim-style navigation
+    const shortcutsModal = document.getElementById('shortcuts-modal');
+    if (shortcutsModal) {
+        let awaitingG = false;
+        let gTimer = null;
+        const closeShortcuts = () => { shortcutsModal.hidden = true; };
+        shortcutsModal.querySelectorAll('[data-close-shortcuts]').forEach((el) => el.addEventListener('click', closeShortcuts));
+        document.addEventListener('keydown', (e) => {
+            const t = e.target;
+            if (t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            if (e.key === '?') {
+                e.preventDefault();
+                shortcutsModal.hidden = !shortcutsModal.hidden;
+            } else if (e.key === 'Escape' && !shortcutsModal.hidden) {
+                closeShortcuts();
+            } else if (e.key.toLowerCase() === 'g') {
+                awaitingG = true;
+                window.clearTimeout(gTimer);
+                gTimer = window.setTimeout(() => { awaitingG = false; }, 1200);
+            } else if (awaitingG) {
+                awaitingG = false;
+                if (e.key.toLowerCase() === 'h') window.location.href = 'index.php';
+                if (e.key.toLowerCase() === 's') window.location.href = 'bookmarks.php';
+                if (e.key.toLowerCase() === 'a') window.location.href = 'admin.php';
+            } else if (e.key.toLowerCase() === 'n') {
+                window.location.href = 'post-edit.php';
+            }
+        });
+    }
+
+    // Register PWA Service Worker
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/cms_blog/sw.js').catch(() => {});
         });
     }
 

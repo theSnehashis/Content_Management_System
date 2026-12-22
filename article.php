@@ -229,11 +229,20 @@ require __DIR__ . '/includes/header.php';
     <?php $shareUrl = article_url((string) $post['slug']); ?>
     <?php $authorBio = trim((string) ($post['author_bio'] ?? '')); ?>
     <?php $authorWebsite = trim((string) ($post['author_website'] ?? '')); ?>
+    <?php
+    $isMembersOnly = ($post['access_level'] ?? 'free') === 'members';
+    $canReadFull = !$isMembersOnly
+        || ($signedInReader !== null && (
+            in_array($signedInReader['role'], ['super_admin', 'editor', 'author'], true)
+            || !empty($signedInReader['is_member'])
+        ));
+    $articleLang = (string) ($post['lang'] ?? 'en');
+    ?>
     <div class="reading-progress" aria-hidden="true"><span class="reading-progress-bar" id="reading-progress-bar"></span></div>
-    <article class="article-page" id="article-body">
+    <article class="article-page" id="article-body" lang="<?= h($articleLang) ?>">
         <a class="back-link" href="index.php">← Back to all stories</a>
         <header class="article-header">
-            <p class="eyebrow"><span class="eyebrow-line"></span><?= h((string) $post['category_names']) ?></p>
+            <p class="eyebrow"><span class="eyebrow-line"></span><?= h((string) $post['category_names']) ?><?php if ($articleLang !== 'en'): ?> · <span class="lang-badge"><?= h(strtoupper($articleLang)) ?></span><?php endif; ?><?php if ($isMembersOnly): ?> · <span class="status-pill status-pending">Members only</span><?php endif; ?></p>
             <h1><?= h((string) $post['title']) ?></h1>
             <p class="article-deck"><?= h((string) $post['excerpt']) ?></p>
             <div class="article-byline">
@@ -297,6 +306,18 @@ require __DIR__ . '/includes/header.php';
                         <span class="action-label"><?= $viewerBookmarked ? 'Saved' : 'Save' ?></span>
                     </button>
                 </div>
+                <div class="audio-player-mini" aria-label="Audio narration">
+                    <span class="eyebrow">Listen</span>
+                    <div class="audio-controls-row">
+                        <button type="button" class="pref-btn" id="tts-toggle">▶ Play</button>
+                        <button type="button" class="pref-btn" id="tts-stop" hidden>■ Stop</button>
+                        <select id="tts-rate" aria-label="Playback speed" class="tts-rate-select">
+                            <option value="1">1×</option>
+                            <option value="1.25">1.25×</option>
+                            <option value="1.5">1.5×</option>
+                        </select>
+                    </div>
+                </div>
                 <div class="reader-prefs" aria-label="Reading display settings">
                     <span class="eyebrow">Display</span>
                     <div class="reader-prefs-row">
@@ -312,7 +333,22 @@ require __DIR__ . '/includes/header.php';
                     <a class="share-button" href="mailto:?subject=<?= rawurlencode((string) $post['title']) ?>&amp;body=<?= rawurlencode($shareUrl) ?>">Email</a>
                 </div>
             </aside>
-            <div class="article-content"><?= $renderedContent ?></div>
+            <div class="article-content<?= $canReadFull ? '' : ' is-paywalled' ?>" id="article-content-text">
+                <?php if ($canReadFull): ?>
+                    <?= $renderedContent ?>
+                <?php else: ?>
+                    <div class="paywall-preview"><?= substr($renderedContent, 0, 520) ?>…</div>
+                    <div class="paywall-card">
+                        <p class="eyebrow">Members-only story</p>
+                        <h3>Continue reading with a member account</h3>
+                        <p>Sign in or become a contributor to read the full essay and save stories to your library.</p>
+                        <div class="form-actions-inline" style="justify-content:center;">
+                            <a class="button button-dark" href="login.php">Sign in ↗</a>
+                            <a class="button button-outline" href="register.php">Create account</a>
+                        </div>
+                    </div>
+                <?php endif; ?>
+            </div>
         </div>
         <?php if ($articleCategories !== [] || $articleTags !== []): ?>
             <div class="article-taxonomy">
@@ -464,6 +500,46 @@ require __DIR__ . '/includes/header.php';
             }, 300);
         }, { passive: true });
     } catch (e) {}
+
+    // Web Speech API Audio Narration Player
+    const ttsToggle = document.getElementById('tts-toggle');
+    const ttsStop = document.getElementById('tts-stop');
+    const ttsRate = document.getElementById('tts-rate');
+    const articleContentNode = document.getElementById('article-content-text');
+    if (ttsToggle && 'speechSynthesis' in window && articleContentNode) {
+        let speaking = false;
+        const stopSpeech = () => {
+            window.speechSynthesis.cancel();
+            speaking = false;
+            ttsToggle.textContent = '▶ Play';
+            if (ttsStop) ttsStop.hidden = true;
+        };
+        ttsToggle.addEventListener('click', () => {
+            if (speaking) {
+                if (window.speechSynthesis.paused) {
+                    window.speechSynthesis.resume();
+                    ttsToggle.textContent = '❚❚ Pause';
+                } else {
+                    window.speechSynthesis.pause();
+                    ttsToggle.textContent = '▶ Resume';
+                }
+                return;
+            }
+            const text = (articleContentNode.innerText || '').trim();
+            if (!text) return;
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.rate = Number(ttsRate?.value || 1);
+            utter.onend = stopSpeech;
+            utter.onerror = stopSpeech;
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(utter);
+            speaking = true;
+            ttsToggle.textContent = '❚❚ Pause';
+            if (ttsStop) ttsStop.hidden = false;
+        });
+        if (ttsStop) ttsStop.addEventListener('click', stopSpeech);
+        window.addEventListener('beforeunload', stopSpeech);
+    }
 
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
     const csrfTokenValue = csrfMeta ? csrfMeta.content : '';

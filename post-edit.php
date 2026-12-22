@@ -477,9 +477,44 @@ require __DIR__ . '/includes/header.php';
             <h2 id="revision-heading">Revision history</h2>
             <?php foreach ($revisions as $revision): ?>
                 <div class="revision-row"><span><?= h(format_date((string) $revision['created_at'])) ?> · <?= h((string) $revision['editor_name']) ?></span>
-                    <form action="post-revision-action.php" method="post" onsubmit="return confirm('Restore this earlier version? The current version will be saved as a revision.');"><?= csrf_field() ?><input type="hidden" name="post_id" value="<?= (int) $postId ?>"><input type="hidden" name="revision_id" value="<?= (int) $revision['id'] ?>"><button class="icon-action" type="submit">Restore</button></form>
+                    <div class="table-actions">
+                        <a class="icon-action" href="post-revision-diff.php?post_id=<?= (int) $postId ?>&amp;revision_id=<?= (int) $revision['id'] ?>">Compare diff</a>
+                        <form action="post-revision-action.php" method="post" onsubmit="return confirm('Restore this earlier version? The current version will be saved as a revision.');"><?= csrf_field() ?><input type="hidden" name="post_id" value="<?= (int) $postId ?>"><input type="hidden" name="revision_id" value="<?= (int) $revision['id'] ?>"><button class="icon-action" type="submit">Restore</button></form>
+                    </div>
                 </div>
             <?php endforeach; ?>
+        </section>
+    <?php endif; ?>
+    <?php if ($postId !== null):
+        $notesStmt = db()->prepare(
+            'SELECT n.*, a.name AS author_name FROM post_review_notes n
+             LEFT JOIN authors a ON a.id = n.author_id WHERE n.post_id = ? ORDER BY n.created_at DESC'
+        );
+        $notesStmt->execute([$postId]);
+        $reviewNotes = $notesStmt->fetchAll();
+    ?>
+        <section class="revision-panel" id="review-notes" style="margin-top:20px;">
+            <h2>Editorial review notes</h2>
+            <p class="field-help">Private feedback visible only to the author and editorial team.</p>
+            <?php if ($editorialAccess): ?>
+                <form method="post" action="post-review-note.php" class="form-stack" style="margin-bottom:18px;">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="post_id" value="<?= (int) $postId ?>">
+                    <label>Decision<select name="decision"><option value="comment">Internal comment</option><option value="changes_requested">Request changes</option><option value="approved">Editorial approval note</option></select></label>
+                    <label>Feedback note<textarea name="note" rows="3" maxlength="2000" placeholder="Leave constructive editorial feedback…" required></textarea></label>
+                    <button class="button button-dark" type="submit">Add review note</button>
+                </form>
+            <?php endif; ?>
+            <?php if ($reviewNotes === []): ?>
+                <p class="field-help">No editorial notes yet.</p>
+            <?php else: ?>
+                <?php foreach ($reviewNotes as $rn): ?>
+                    <div class="revision-row" style="align-items:flex-start;flex-direction:column;gap:4px;">
+                        <span><strong><?= h((string) ($rn['author_name'] ?? 'Editor')) ?></strong> · <?= h(format_date((string) $rn['created_at'])) ?> · <span class="status-pill"><?= h(str_replace('_', ' ', (string) $rn['decision'])) ?></span></span>
+                        <p style="margin:0;color:var(--ink);font-size:13px;"><?= nl2br(h((string) $rn['note'])) ?></p>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
         </section>
     <?php endif; ?>
 </section>
@@ -652,5 +687,31 @@ storyStatus.addEventListener('change', updateSaveLabel);
 updateSaveLabel();
 updateEditorMetrics();
 syncCountersAndSerp();
+
+// Collaborative edit-lock heartbeat (prevents overwriting another editor)
+const activeEditPostId = <?= json_encode($postId) ?>;
+if (activeEditPostId) {
+    const pingLock = async () => {
+        try {
+            const res = await fetch('api/edit-lock.php?post_id=' + encodeURIComponent(activeEditPostId));
+            const data = await res.json();
+            let banner = document.getElementById('edit-lock-banner');
+            if (data.locked) {
+                if (!banner) {
+                    banner = document.createElement('div');
+                    banner.id = 'edit-lock-banner';
+                    banner.className = 'flash flash-error';
+                    banner.setAttribute('role', 'alert');
+                    storyForm.parentNode.insertBefore(banner, storyForm);
+                }
+                banner.textContent = `${data.locked_by} is currently editing this story. Coordinate before saving to avoid overwriting changes.`;
+            } else if (banner) {
+                banner.remove();
+            }
+        } catch (e) {}
+    };
+    pingLock();
+    window.setInterval(pingLock, 25000);
+}
 </script>
 <?php require __DIR__ . '/includes/footer.php'; ?>
