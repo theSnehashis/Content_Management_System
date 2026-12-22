@@ -63,6 +63,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 redirect('admin-media.php');
             }
         }
+    } elseif ($action === 'update_meta') {
+        $mediaId = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT);
+        if (!$mediaId || $mediaId < 1) {
+            flash('error', 'Choose a media file first.');
+            redirect('admin-media.php');
+        }
+        $title = substr(trim((string) ($_POST['title'] ?? '')), 0, 180);
+        $alt = substr(trim((string) ($_POST['alt_text'] ?? '')), 0, 255);
+        $caption = substr(trim((string) ($_POST['caption'] ?? '')), 0, 320);
+        $folder = substr(trim((string) ($_POST['folder'] ?? 'general')), 0, 60) ?: 'general';
+        $fx = max(0, min(100, (int) ($_POST['focal_x'] ?? 50)));
+        $fy = max(0, min(100, (int) ($_POST['focal_y'] ?? 50)));
+        $connection->prepare('UPDATE media_files SET title = ?, alt_text = ?, caption = ?, folder = ?, focal_x = ?, focal_y = ? WHERE id = ?')
+            ->execute([$title, $alt, $caption, $folder, $fx, $fy, $mediaId]);
+        flash('success', 'Media metadata and focal point saved.');
+        redirect('admin-media.php');
     } elseif ($action === 'delete') {
         $mediaId = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT);
         if (!$mediaId || $mediaId < 1) {
@@ -117,15 +133,28 @@ $search = trim((string) ($_GET['q'] ?? ''));
 if (strlen($search) > 120) {
     $search = substr($search, 0, 120);
 }
+$folderFilter = trim((string) ($_GET['folder'] ?? ''));
+$unusedOnly = isset($_GET['unused']) && $_GET['unused'] === '1';
 $page = max(1, (int) ($_GET['page'] ?? 1));
 $pageSize = 24;
-$where = $search === '' ? '' : ' WHERE original_name LIKE :search_name OR file_path LIKE :search_path';
-$countQuery = $connection->prepare('SELECT COUNT(*) FROM media_files' . $where);
+$clauses = [];
+$params = [];
 if ($search !== '') {
-    $countQuery->execute(['search_name' => '%' . $search . '%', 'search_path' => '%' . $search . '%']);
-} else {
-    $countQuery->execute();
+    $clauses[] = '(m.original_name LIKE :search_name OR m.file_path LIKE :search_path OR m.alt_text LIKE :search_alt)';
+    $params['search_name'] = '%' . $search . '%';
+    $params['search_path'] = '%' . $search . '%';
+    $params['search_alt'] = '%' . $search . '%';
 }
+if ($folderFilter !== '') {
+    $clauses[] = 'm.folder = :folder';
+    $params['folder'] = $folderFilter;
+}
+if ($unusedOnly) {
+    $clauses[] = '((SELECT COUNT(*) FROM posts p WHERE p.featured_image = m.file_path) + (SELECT COUNT(*) FROM post_revisions r WHERE r.featured_image = m.file_path)) = 0';
+}
+$where = $clauses === [] ? '' : ' WHERE ' . implode(' AND ', $clauses);
+$countQuery = $connection->prepare('SELECT COUNT(*) FROM media_files m' . $where);
+$countQuery->execute($params);
 $total = (int) $countQuery->fetchColumn();
 $pageCount = max(1, (int) ceil($total / $pageSize));
 $page = min($page, $pageCount);
@@ -136,14 +165,14 @@ $mediaQuery = $connection->prepare(
      FROM media_files m LEFT JOIN authors a ON a.id = m.uploaded_by' . $where . '
      ORDER BY m.created_at DESC, m.id DESC LIMIT :limit OFFSET :offset'
 );
-if ($search !== '') {
-    $mediaQuery->bindValue(':search_name', '%' . $search . '%', PDO::PARAM_STR);
-    $mediaQuery->bindValue(':search_path', '%' . $search . '%', PDO::PARAM_STR);
+foreach ($params as $pk => $pv) {
+    $mediaQuery->bindValue(':' . $pk, $pv, PDO::PARAM_STR);
 }
 $mediaQuery->bindValue(':limit', $pageSize, PDO::PARAM_INT);
 $mediaQuery->bindValue(':offset', ($page - 1) * $pageSize, PDO::PARAM_INT);
 $mediaQuery->execute();
 $mediaFiles = $mediaQuery->fetchAll();
+$folders = $connection->query('SELECT DISTINCT folder FROM media_files ORDER BY folder')->fetchAll(PDO::FETCH_COLUMN);
 
 $pageTitle = 'Media library';
 $activePage = 'admin';
@@ -159,17 +188,31 @@ require __DIR__ . '/includes/header.php';
         <button class="button button-dark" type="submit">Upload to library</button>
     </form>
     <form class="media-search" method="get" role="search">
-        <label for="media-search-input">Search files</label><input id="media-search-input" type="search" name="q" value="<?= h($search) ?>" maxlength="120" placeholder="Search by file name">
-        <button class="button button-outline" type="submit">Search</button>
+        <label for="media-search-input">Search</label><input id="media-search-input" type="search" name="q" value="<?= h($search) ?>" maxlength="120" placeholder="File name or alt text">
+        <select name="folder"><option value="">All folders</option><?php foreach ($folders as $fld): ?><option value="<?= h((string) $fld) ?>" <?= $folderFilter === $fld ? 'selected' : '' ?>><?= h(ucfirst((string) $fld)) ?></option><?php endforeach; ?></select>
+        <label class="checkbox-label"><input type="checkbox" name="unused" value="1" <?= $unusedOnly ? 'checked' : '' ?>> Unused only</label>
+        <button class="button button-outline" type="submit">Filter</button>
     </form>
     <?php if ($mediaFiles === []): ?><div class="empty-state dashboard-empty"><h3>No matching media files.</h3><p>Upload an image or try a different search.</p></div><?php else: ?>
         <div class="media-grid">
         <?php foreach ($mediaFiles as $media): ?>
             <article class="media-card">
-                <img src="<?= h((string) $media['file_path']) ?>" alt="" loading="lazy">
+                <img src="<?= h((string) $media['file_path']) ?>" alt="<?= h((string) ($media['alt_text'] ?? '')) ?>" style="object-position: <?= (int) ($media['focal_x'] ?? 50) ?>% <?= (int) ($media['focal_y'] ?? 50) ?>%;" loading="lazy">
                 <div class="media-card-info"><strong title="<?= h((string) $media['original_name']) ?>"><?= h((string) $media['original_name']) ?></strong>
-                    <span><?= (int) $media['width'] ?> × <?= (int) $media['height'] ?> · <?= number_format((int) $media['file_size'] / 1024) ?> KB</span>
+                    <span><?= (int) $media['width'] ?> × <?= (int) $media['height'] ?> · <?= number_format((int) $media['file_size'] / 1024) ?> KB · <?= h((string) ($media['folder'] ?? 'general')) ?></span>
                     <span>Added by <?= h((string) ($media['uploader_name'] ?? 'Previous account')) ?> · <?= h(format_date((string) $media['created_at'])) ?></span>
+                    <details class="media-meta-details">
+                        <summary>Edit alt text, caption &amp; focal point</summary>
+                        <form method="post" class="form-stack" style="margin-top:8px;">
+                            <?= csrf_field() ?><input type="hidden" name="action" value="update_meta"><input type="hidden" name="id" value="<?= (int) $media['id'] ?>">
+                            <input name="title" placeholder="Title" value="<?= h((string) ($media['title'] ?? '')) ?>">
+                            <input name="alt_text" placeholder="Alt text for accessibility" value="<?= h((string) ($media['alt_text'] ?? '')) ?>">
+                            <input name="caption" placeholder="Caption" value="<?= h((string) ($media['caption'] ?? '')) ?>">
+                            <input name="folder" placeholder="Folder (e.g. editorial)" value="<?= h((string) ($media['folder'] ?? 'general')) ?>">
+                            <div style="display:flex;gap:6px;"><input type="number" name="focal_x" min="0" max="100" value="<?= (int) ($media['focal_x'] ?? 50) ?>" title="Focal X %"><input type="number" name="focal_y" min="0" max="100" value="<?= (int) ($media['focal_y'] ?? 50) ?>" title="Focal Y %"></div>
+                            <button class="button button-outline" type="submit">Save metadata</button>
+                        </form>
+                    </details>
                     <?php if ((int) $media['reference_count'] > 0): ?><span class="media-in-use">Used by <?= (int) $media['reference_count'] ?> story or revision<?= (int) $media['reference_count'] === 1 ? '' : 's' ?></span><?php else: ?>
                         <form method="post" onsubmit="return confirm('Permanently delete this media file?');"><?= csrf_field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int) $media['id'] ?>"><button class="text-link" type="submit">Delete file</button></form>
                     <?php endif; ?>

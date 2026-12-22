@@ -12,6 +12,12 @@ if (trim((string) ($_POST['fax'] ?? '')) !== '') {
     http_response_code(400);
     exit('The subscription could not be accepted.');
 }
+$nlRateKey = 'newsletter:' . client_ip_hash();
+if (!rate_limit_allowed($nlRateKey, 'newsletter', 5, 600)) {
+    flash('error', 'Too many subscription attempts. Please wait a few minutes.');
+    redirect('index.php#newsletter');
+}
+rate_limit_hit($nlRateKey, 'newsletter');
 if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) {
     flash('error', 'Enter a valid email address to subscribe.');
     redirect('index.php#newsletter');

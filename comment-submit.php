@@ -18,6 +18,12 @@ if (trim((string) ($_POST['website'] ?? '')) !== '') {
     http_response_code(400);
     exit('The comment could not be accepted.');
 }
+$commentRateKey = 'comment:' . client_ip_hash();
+if (!rate_limit_allowed($commentRateKey, 'comment', 6, 300)) {
+    flash('error', 'Too many comments submitted recently. Please wait a few minutes.');
+    redirect('index.php');
+}
+rate_limit_hit($commentRateKey, 'comment');
 if (!$postId || $name === '' || strlen($name) > 100 || !filter_var($email, FILTER_VALIDATE_EMAIL)
     || strlen($email) > 190 || $body === '' || strlen($body) > 3000) {
     flash('error', 'Add a valid name, email, and comment of no more than 3000 characters.');

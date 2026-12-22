@@ -63,12 +63,27 @@ require __DIR__ . '/includes/header.php';
     <?php if ($posts === []): ?>
         <div class="empty-state dashboard-empty"><span class="empty-icon">✳</span><h3>No matching stories.</h3><p>Try changing the status filter or search phrase.</p></div>
     <?php else: ?>
+        <form id="bulk-posts-form" action="admin-bulk-action.php" method="post" class="bulk-toolbar">
+            <?= csrf_field() ?>
+            <input type="hidden" name="entity" value="posts">
+            <label class="checkbox-label"><input type="checkbox" id="select-all-posts"> Select all</label>
+            <select name="bulk_action" required>
+                <option value="">Bulk action…</option>
+                <option value="publish">Publish selected</option>
+                <option value="draft">Move to draft</option>
+                <option value="feature">Feature on homepage</option>
+                <option value="trash">Move to trash</option>
+                <option value="restore">Restore from trash</option>
+            </select>
+            <button class="button button-outline" type="submit">Apply</button>
+        </form>
         <div class="post-table-wrap">
             <table class="post-table admin-post-table">
-                <thead><tr><th>Story</th><th>Author</th><th>Status</th><th>Last updated</th><th class="table-actions-heading">Manage</th></tr></thead>
+                <thead><tr><th style="width:36px;"></th><th>Story</th><th>Author</th><th>Status</th><th>Last updated</th><th class="table-actions-heading">Manage</th></tr></thead>
                 <tbody>
                 <?php foreach ($posts as $post): ?>
                     <tr>
+                        <td><input type="checkbox" class="bulk-post-cb" name="ids[]" value="<?= (int) $post['id'] ?>" form="bulk-posts-form" aria-label="Select <?= h((string) $post['title']) ?>"></td>
                         <td class="post-title-cell"><span class="table-category"><?= h((string) $post['category']) ?></span><strong><?= h((string) $post['title']) ?></strong><?php if ($post['status'] === 'published'): ?><a class="table-view-link" href="<?= h(article_url((string) $post['slug'])) ?>" target="_blank" rel="noopener">View public story ↗</a><?php endif; ?></td>
                         <td><?= h((string) $post['author_name']) ?></td>
                         <td><span class="status-pill status-<?= h((string) $post['status']) ?>"><?= h($post['status'] === 'pending' ? 'Awaiting review' : ucfirst((string) $post['status'])) ?></span></td>
@@ -126,4 +141,12 @@ require __DIR__ . '/includes/header.php';
         <?php endif; ?>
     <?php endif; ?>
 </section>
+<script>
+const selectAllPosts = document.getElementById('select-all-posts');
+if (selectAllPosts) {
+    selectAllPosts.addEventListener('change', () => {
+        document.querySelectorAll('.bulk-post-cb').forEach((cb) => { cb.checked = selectAllPosts.checked; });
+    });
+}
+</script>
 <?php require __DIR__ . '/includes/footer.php'; ?>

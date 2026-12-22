@@ -86,7 +86,14 @@ if ($author !== null) {
             <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
         </button>
         <nav class="main-nav" id="main-navigation" aria-label="Main navigation">
-            <a class="<?= $activePage === 'home' ? 'is-active' : '' ?>" href="index.php">Stories</a>
+            <?php $headerMenu = get_menu_items('header'); ?>
+            <?php if ($headerMenu !== []): ?>
+                <?php foreach ($headerMenu as $mItem): ?>
+                    <a class="<?= ($mItem['url'] === 'index.php' && $activePage === 'home') ? 'is-active' : '' ?>" href="<?= h((string) $mItem['url']) ?>"<?= !empty($mItem['open_new_tab']) ? ' target="_blank" rel="noopener noreferrer"' : '' ?>><?= h((string) $mItem['label']) ?></a>
+                <?php endforeach; ?>
+            <?php else: ?>
+                <a class="<?= $activePage === 'home' ? 'is-active' : '' ?>" href="index.php">Stories</a>
+            <?php endif; ?>
             <button class="nav-search-trigger" type="button" id="open-command-palette" aria-label="Search stories" title="Search stories (Ctrl+K)">
                 <span aria-hidden="true">⌕</span>
                 <span>Search</span>

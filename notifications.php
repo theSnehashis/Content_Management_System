@@ -24,19 +24,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     flash('success', 'Notification status updated.');
     redirect('notifications.php');
 }
+$filter = (string) ($_GET['filter'] ?? 'all');
+if (!in_array($filter, ['all', 'unread'], true)) {
+    $filter = 'all';
+}
+$whereSql = $filter === 'unread' ? ' AND is_read = 0' : '';
 $statement = db()->prepare(
     'SELECT id, type, message, link, is_read, created_at FROM notifications
-     WHERE user_id = :user_id ORDER BY created_at DESC LIMIT 100'
+     WHERE user_id = :user_id' . $whereSql . ' ORDER BY created_at DESC LIMIT 100'
 );
 $statement->execute(['user_id' => $author['id']]);
 $notifications = $statement->fetchAll();
 
 $pageTitle = 'Notifications';
-$activePage = 'dashboard';
+$activePage = 'notifications';
 require __DIR__ . '/includes/header.php';
 ?>
 <section class="dashboard">
     <div class="dashboard-list-heading"><div><p class="eyebrow"><span class="eyebrow-line"></span>Your updates</p><h1>Notifications</h1></div><form action="notifications.php" method="post"><?= csrf_field() ?><input type="hidden" name="action" value="read_all"><button class="button button-outline" type="submit">Mark all read</button></form></div>
+    <nav class="quick-topics" style="margin-bottom:20px;" aria-label="Filter notifications">
+        <a class="topic-pill<?= $filter === 'all' ? ' is-active' : '' ?>" href="notifications.php?filter=all">All</a>
+        <a class="topic-pill<?= $filter === 'unread' ? ' is-active' : '' ?>" href="notifications.php?filter=unread">Unread</a>
+    </nav>
     <?php if ($notifications === []): ?><div class="empty-state dashboard-empty"><h3>You’re all caught up.</h3><p>Important review and comment updates will appear here.</p></div><?php else: ?>
         <div class="notification-list"><?php foreach ($notifications as $notification): ?><article class="notification-item<?= $notification['is_read'] ? '' : ' is-unread' ?>"><div><strong><?= h((string) $notification['message']) ?></strong><time><?= h(format_date((string) $notification['created_at'])) ?></time></div><a class="icon-action" href="<?= h((string) $notification['link']) ?>">Open</a><form action="notifications.php" method="post"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $notification['id'] ?>"><input type="hidden" name="action" value="<?= $notification['is_read'] ? 'unread' : 'read' ?>"><button class="icon-action" type="submit">Mark <?= $notification['is_read'] ? 'unread' : 'read' ?></button></form></article><?php endforeach; ?></div>
     <?php endif; ?>

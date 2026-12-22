@@ -56,3 +56,25 @@ if (format_activity_details('{}') !== '—'
     exit(1);
 }
 fwrite(STDOUT, "Activity details formatting checks passed.\n");
+
+// TOTP 2FA round-trip check
+$secret = totp_generate_secret();
+$code = totp_code($secret);
+if (!totp_verify($secret, $code) || totp_verify($secret, '000000')) {
+    fwrite(STDERR, "TOTP 2FA check failed.\n");
+    exit(1);
+}
+fwrite(STDOUT, "TOTP 2FA checks passed.\n");
+
+// Cache round-trip check
+cache_set('qg_test', 'hello-cache');
+if (cache_get('qg_test', 60) !== 'hello-cache') {
+    fwrite(STDERR, "Cache check failed.\n");
+    exit(1);
+}
+cache_invalidate('qg_test');
+if (cache_get('qg_test', 60) !== null) {
+    fwrite(STDERR, "Cache invalidation check failed.\n");
+    exit(1);
+}
+fwrite(STDOUT, "Cache checks passed.\n");

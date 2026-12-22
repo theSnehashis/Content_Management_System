@@ -6,6 +6,9 @@ Options -Indexes
 
 RewriteEngine On
 RewriteRule ^story/([a-z0-9-]+)/?$ article.php?slug=$1 [L,QSA]
+RewriteRule ^page/([a-z0-9-]+)/?$ page.php?slug=$1 [L,QSA]
+RewriteRule ^author/([a-z0-9-]+)/?$ author.php?slug=$1 [L,QSA]
+RewriteRule ^api/v1/(.*)$ api/v1/index.php?route=$1 [L,QSA]
 RewriteRule ^sitemap\.xml$ sitemap.php [L,QSA]
 RewriteRule ^feed\.xml$ feed.php [L,QSA]
 

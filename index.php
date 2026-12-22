@@ -25,11 +25,11 @@ foreach (['from' => $from, 'to' => $to] as $filterName => $dateValue) {
 $conditions = ["p.status = 'published'", 'p.published_at <= NOW()'];
 $parameters = [];
 if ($query !== '') {
-    $conditions[] = '(p.title LIKE :title_query OR p.excerpt LIKE :excerpt_query OR p.content LIKE :content_query OR a.name LIKE :author_query)';
+    $conditions[] = '(MATCH(p.title, p.excerpt, p.content) AGAINST (:ft_query IN NATURAL LANGUAGE MODE) OR p.title LIKE :title_query OR p.excerpt LIKE :excerpt_query OR a.name LIKE :author_query)';
     $searchValue = '%' . $query . '%';
+    $parameters['ft_query'] = $query;
     $parameters['title_query'] = $searchValue;
     $parameters['excerpt_query'] = $searchValue;
-    $parameters['content_query'] = $searchValue;
     $parameters['author_query'] = $searchValue;
 }
 if ($category !== '') {

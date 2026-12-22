@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+<title>Fieldnotes</title>
+<link>http://localhost/cms_blog/</link>
+<description>An independent journal for thoughtful perspectives, useful discoveries, and the stories that stay with us.</description>
+<language>en</language>
+<lastBuildDate>Sun, 20 Dec 2026 07:30:00 +0100</lastBuildDate>
+<atom:link href="http://localhost/cms_blog/feed.xml" rel="self" type="application/rss+xml" />
+<item><title>Morning light in Kyoto</title><link>http://localhost/cms_blog/story/morning-light-in-kyoto/</link><guid isPermaLink="true">http://localhost/cms_blog/story/morning-light-in-kyoto/</guid><pubDate>Sun, 20 Dec 2026 07:30:00 +0100</pubDate><category>Places</category><description>Before the shutters open and the bicycles gather, the wooden lanes of Higashiyama belong entirely to shadow, cedar, and kettle steam.</description></item>
+<item><title>The patience of sourdough</title><link>http://localhost/cms_blog/story/the-patience-of-sourdough/</link><guid isPermaLink="true">http://localhost/cms_blog/story/the-patience-of-sourdough/</guid><pubDate>Fri, 18 Dec 2026 09:00:00 +0100</pubDate><category>Craft</category><description>Flour, water, salt, and an afternoon you refuse to rush. Baking teaches a kind of attention that screens quietly take away.</description></item>
+<item><title>Listening on vinyl</title><link>http://localhost/cms_blog/story/listening-on-vinyl/</link><guid isPermaLink="true">http://localhost/cms_blog/story/listening-on-vinyl/</guid><pubDate>Tue, 15 Dec 2026 18:15:00 +0100</pubDate><category>Culture</category><description>An album has two sides and an ending. Putting a needle down turns background noise back into a small, deliberate evening ritual.</description></item>
+<item><title>The long way home</title><link>http://localhost/cms_blog/story/demo-the-long-way-home/</link><guid isPermaLink="true">http://localhost/cms_blog/story/demo-the-long-way-home/</guid><pubDate>Mon, 07 Dec 2026 03:01:52 +0100</pubDate><category>Places</category><description>Taking familiar streets at a slower pace can turn an ordinary walk into a small study of the neighborhood.</description></item>
+<item><title>Repair, not replacement</title><link>http://localhost/cms_blog/story/demo-repair-not-replacement/</link><guid isPermaLink="true">http://localhost/cms_blog/story/demo-repair-not-replacement/</guid><pubDate>Sat, 05 Dec 2026 15:01:52 +0100</pubDate><category>Craft</category><description>A loose hinge or a scratched table can be more than a problem to solve. Sometimes it is an invitation to pay attention.</description></item>
+<item><title>At the library table</title><link>http://localhost/cms_blog/story/demo-at-the-library-table/</link><guid isPermaLink="true">http://localhost/cms_blog/story/demo-at-the-library-table/</guid><pubDate>Wed, 02 Dec 2026 15:01:52 +0100</pubDate><category>Culture</category><description>Public libraries are among the few places where you can stay awhile without being expected to buy anything.</description></item>
+</channel></rss>

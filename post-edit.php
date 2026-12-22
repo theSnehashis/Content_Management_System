@@ -83,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $categoryIds = positive_id_list($_POST['categories'] ?? []);
     $tagIds = positive_id_list($_POST['tags'] ?? []);
     $excerptText = trim((string) ($_POST['excerpt'] ?? ''));
-    $content = sanitize_rich_html((string) ($_POST['content'] ?? ''));
+    $content = sanitize_article_html((string) ($_POST['content'] ?? ''));
     $contentFormat = 'html';
     $seoTitle = trim((string) ($_POST['seo_title'] ?? ''));
     $metaDescription = trim((string) ($_POST['meta_description'] ?? ''));
@@ -411,6 +411,7 @@ require __DIR__ . '/includes/header.php';
                     <button type="button" data-command="insertOrderedList" title="Numbered list" aria-label="Numbered list">1. List</button>
                     <span class="toolbar-sep" aria-hidden="true"></span>
                     <button type="button" data-action="link" title="Insert link" aria-label="Insert link">Link</button>
+                    <button type="button" data-action="image" title="Insert inline image" aria-label="Insert image">Image</button>
                     <button type="button" data-action="code" title="Inline code" aria-label="Inline code">&lt;/&gt;</button>
                     <button type="button" data-command="insertHorizontalRule" title="Divider line" aria-label="Insert divider">—</button>
                     <button type="button" data-command="formatBlock" data-value="p" title="Normal paragraph" aria-label="Paragraph">¶</button>
@@ -505,6 +506,35 @@ const draftKey = 'fieldnotes-draft:' + <?= json_encode($postId !== null ? (strin
 document.querySelectorAll('.rich-toolbar button').forEach((button) => {
     button.addEventListener('click', () => {
         richEditor.focus();
+        if (button.dataset.action === 'image') {
+            const picker = document.createElement('input');
+            picker.type = 'file';
+            picker.accept = 'image/jpeg,image/png,image/webp';
+            picker.addEventListener('change', async () => {
+                const file = picker.files && picker.files[0];
+                if (!file) return;
+                const alt = window.prompt('Image alt text (for accessibility & SEO):', '') || '';
+                const caption = window.prompt('Optional caption:', '') || '';
+                const fd = new FormData();
+                fd.append('image', file);
+                fd.append('alt_text', alt);
+                fd.append('caption', caption);
+                fd.append('csrf_token', (document.querySelector('meta[name="csrf-token"]') || {}).content || '');
+                try {
+                    const res = await fetch('api/upload-inline-image.php', { method: 'POST', body: fd });
+                    const data = await res.json();
+                    if (!data.ok) { window.alert(data.error || 'Upload failed.'); return; }
+                    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+                    const fig = `<figure class="inline-figure"><img src="${esc(data.url)}" alt="${esc(data.alt)}" loading="lazy">${data.caption ? `<figcaption>${esc(data.caption)}</figcaption>` : ''}</figure><p></p>`;
+                    richEditor.focus();
+                    document.execCommand('insertHTML', false, fig);
+                    updateEditorMetrics();
+                    scheduleAutosave();
+                } catch (e) { window.alert('Image upload failed.'); }
+            });
+            picker.click();
+            return;
+        }
         if (button.dataset.action === 'link') {
             const url = window.prompt('Enter link URL (https://...)');
             if (url && /^(https?:\/\/|\/|#)/i.test(url.trim())) {

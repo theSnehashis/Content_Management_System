@@ -67,6 +67,13 @@ require __DIR__ . '/includes/header.php';
         <a class="admin-shortcut" href="admin-media.php"><span class="shortcut-icon">▧</span><span><strong>Media library</strong><small>Search, upload, and manage shared images.</small></span><span class="shortcut-arrow">↗</span></a>
         <a class="admin-shortcut" href="admin-settings.php"><span class="shortcut-icon">⚙</span><span><strong>Website settings</strong><small>Update branding and contact details.</small></span><span class="shortcut-arrow">↗</span></a>
         <a class="admin-shortcut" href="admin-activity.php"><span class="shortcut-icon">◷</span><span><strong>Activity log</strong><small>Review important administrative changes.</small></span><span class="shortcut-arrow">↗</span></a>
+        <a class="admin-shortcut" href="admin-pages.php"><span class="shortcut-icon">▭</span><span><strong>Static pages</strong><small>Manage About, Guidelines, Privacy, and custom pages.</small></span><span class="shortcut-arrow">↗</span></a>
+        <a class="admin-shortcut" href="admin-menus.php"><span class="shortcut-icon">☰</span><span><strong>Navigation menus</strong><small>Reorder and customize header &amp; footer links.</small></span><span class="shortcut-arrow">↗</span></a>
+        <a class="admin-shortcut" href="admin-series.php"><span class="shortcut-icon">◫</span><span><strong>Series &amp; collections</strong><small>Group multi-part essays in reading order.</small></span><span class="shortcut-arrow">↗</span></a>
+        <a class="admin-shortcut" href="admin-redirects.php"><span class="shortcut-icon">↪</span><span><strong>Redirect manager</strong><small>Manage 301/302 URL redirects and hit counts.</small></span><span class="shortcut-arrow">↗</span></a>
+        <a class="admin-shortcut" href="admin-api-keys.php"><span class="shortcut-icon">⌘</span><span><strong>REST API keys</strong><small>Enable headless JSON access for apps &amp; frontends.</small></span><span class="shortcut-arrow">↗</span></a>
+        <a class="admin-shortcut" href="admin-webhooks.php"><span class="shortcut-icon">⚡</span><span><strong>Webhooks</strong><small>Automate publishing alerts to external tools.</small></span><span class="shortcut-arrow">↗</span></a>
+        <a class="admin-shortcut" href="admin-health.php"><span class="shortcut-icon">♥</span><span><strong>System health</strong><small>Extensions, DB size, cache &amp; backup status.</small></span><span class="shortcut-arrow">↗</span></a>
         <a class="admin-shortcut" href="index.php"><span class="shortcut-icon">⌂</span><span><strong>View public journal</strong><small>See the published experience readers see.</small></span><span class="shortcut-arrow">↗</span></a>
     </div>
     <div class="dashboard-list-heading">

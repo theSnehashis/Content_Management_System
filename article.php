@@ -4,7 +4,7 @@ require_once __DIR__ . '/includes/bootstrap.php';
 
 $slug = trim((string) ($_GET['slug'] ?? ''));
 $statement = db()->prepare(
-    "SELECT p.*, a.name AS author_name, a.bio AS author_bio, a.website AS author_website,
+    "SELECT p.*, a.name AS author_name, a.slug AS author_slug, a.bio AS author_bio, a.website AS author_website, a.avatar_path AS author_avatar,
         COALESCE((SELECT GROUP_CONCAT(c.name ORDER BY c.name SEPARATOR ', ')
             FROM post_categories pc JOIN categories c ON c.id = pc.category_id WHERE pc.post_id = p.id), p.category) AS category_names,
         (SELECT GROUP_CONCAT(t.name ORDER BY t.name SEPARATOR ', ')
@@ -16,6 +16,15 @@ $statement = db()->prepare(
 );
 $statement->execute(['slug' => $slug]);
 $post = $statement->fetch();
+if (!$post && $slug !== '') {
+    $redir = lookup_redirect('/story/' . $slug . '/');
+    if ($redir) {
+        header('Location: ' . $redir['target_path'], true, (int) $redir['status_code']);
+        exit;
+    }
+}
+$seriesInfo = null;
+$seriesPosts = [];
 $articleCategories = [];
 $articleTags = [];
 $relatedPosts = [];
@@ -120,8 +129,19 @@ if ($post) {
     ]);
     $nextPost = $nextQuery->fetch() ?: null;
 
+    if (!empty($post['series_id'])) {
+        $sQuery = db()->prepare('SELECT id, title, slug, description FROM series WHERE id = ? LIMIT 1');
+        $sQuery->execute([$post['series_id']]);
+        $seriesInfo = $sQuery->fetch() ?: null;
+        if ($seriesInfo) {
+            $spQuery = db()->prepare("SELECT id, title, slug, series_order FROM posts WHERE series_id = ? AND status = 'published' AND published_at <= NOW() ORDER BY series_order ASC, published_at ASC");
+            $spQuery->execute([$seriesInfo['id']]);
+            $seriesPosts = $spQuery->fetchAll();
+        }
+    }
+
     if ($post['content_format'] === 'html') {
-        $safeHtml = sanitize_rich_html((string) $post['content']);
+        $safeHtml = sanitize_article_html((string) $post['content']);
         $usedIds = [];
         $renderedContent = (string) preg_replace_callback(
             '/<(h[23])>(.*?)<\/\1>/is',
@@ -160,8 +180,10 @@ $pageTitle = $post
 $pageMetaDescription = $post
     ? (string) ($post['meta_description'] !== '' ? $post['meta_description'] : $post['excerpt'])
     : 'This journal story is no longer available.';
-$socialImage = $post && !empty($post['featured_image'])
-    ? absolute_url((string) $post['featured_image'])
+$socialImage = $post
+    ? (!empty($post['featured_image'])
+        ? absolute_url((string) $post['featured_image'])
+        : absolute_url('og-image.php?slug=' . rawurlencode((string) $post['slug'])))
     : '';
 $canonicalUrl = $post ? article_url((string) $post['slug']) : '';
 $ogType = $post ? 'article' : 'website';
@@ -215,11 +237,34 @@ require __DIR__ . '/includes/header.php';
             <h1><?= h((string) $post['title']) ?></h1>
             <p class="article-deck"><?= h((string) $post['excerpt']) ?></p>
             <div class="article-byline">
-                <span class="author-avatar author-avatar-large"><?= h(strtoupper(substr((string) $post['author_name'], 0, 1))) ?></span>
-                <div><strong><?= h((string) $post['author_name']) ?></strong><span>Published <?= h(format_date((string) $post['published_at'])) ?></span></div>
+                <?= avatar_html((string) $post['author_name'], (string) ($post['author_avatar'] ?? ''), true) ?>
+                <div>
+                    <strong><?php if (!empty($post['author_slug'])): ?><a href="<?= h(author_profile_url((string) $post['author_slug'])) ?>"><?= h((string) $post['author_name']) ?></a><?php else: ?><?= h((string) $post['author_name']) ?><?php endif; ?></strong>
+                    <span>Published <?= h(format_date((string) $post['published_at'])) ?></span>
+                </div>
                 <span class="reading-time"><?= $estimatedReadMinutes ?> min read</span>
             </div>
         </header>
+        <?php if ($seriesInfo !== null && count($seriesPosts) > 1):
+            $partNumber = 1;
+            foreach ($seriesPosts as $idx => $sp) {
+                if ((int) $sp['id'] === (int) $post['id']) { $partNumber = $idx + 1; break; }
+            }
+        ?>
+            <aside class="series-banner" aria-label="Series navigation">
+                <div class="series-banner-head">
+                    <span class="eyebrow">Series · Part <?= $partNumber ?> of <?= count($seriesPosts) ?></span>
+                    <strong><?= h((string) $seriesInfo['title']) ?></strong>
+                </div>
+                <ol class="series-parts">
+                    <?php foreach ($seriesPosts as $idx => $sp): ?>
+                        <li class="<?= (int) $sp['id'] === (int) $post['id'] ? 'is-current' : '' ?>">
+                            <a href="<?= h(article_url((string) $sp['slug'])) ?>"><span><?= $idx + 1 ?>.</span> <?= h((string) $sp['title']) ?></a>
+                        </li>
+                    <?php endforeach; ?>
+                </ol>
+            </aside>
+        <?php endif; ?>
         <?php if (!empty($post['featured_image'])): ?>
             <img class="article-featured-image" src="<?= h((string) $post['featured_image']) ?>" alt="Featured image for <?= h((string) $post['title']) ?>">
         <?php endif; ?>
@@ -389,6 +434,36 @@ require __DIR__ . '/includes/header.php';
             });
         }
     }
+
+    // Reading Progress Resume (remembers exact scroll position)
+    const resumeKey = 'fieldnotes-scroll:' + <?= json_encode((string) $post['id']) ?>;
+    try {
+        const savedScroll = Number(localStorage.getItem(resumeKey) || 0);
+        if (savedScroll > 420 && window.scrollY < 100) {
+            const toast = document.createElement('button');
+            toast.type = 'button';
+            toast.className = 'resume-reading-pill';
+            toast.textContent = 'Continue where you left off ↓';
+            toast.addEventListener('click', () => {
+                window.scrollTo({ top: savedScroll, behavior: 'smooth' });
+                toast.remove();
+            });
+            document.body.appendChild(toast);
+            window.setTimeout(() => toast.remove(), 9000);
+        }
+        let scrollSaveTimer = null;
+        window.addEventListener('scroll', () => {
+            window.clearTimeout(scrollSaveTimer);
+            scrollSaveTimer = window.setTimeout(() => {
+                const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+                if (window.scrollY > 300 && window.scrollY < maxScroll - 220) {
+                    localStorage.setItem(resumeKey, String(Math.round(window.scrollY)));
+                } else if (window.scrollY >= maxScroll - 220) {
+                    localStorage.removeItem(resumeKey);
+                }
+            }, 300);
+        }, { passive: true });
+    } catch (e) {}
 
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
     const csrfTokenValue = csrfMeta ? csrfMeta.content : '';
