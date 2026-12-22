@@ -4132,3 +4132,146 @@ html[data-theme="dark"] .serp-title { color: #8ab4f8; }
     .article-content > p:first-of-type::first-letter { font-size: 3.1em; }
     .autosave-pill { margin-left: 0; margin-top: 4px; }
 }
+
+/* ==========================================================================
+   v5 Unified Soft Corner Radius System
+   ========================================================================== */
+:root {
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 20px;
+    --radius-pill: 999px;
+}
+
+/* Buttons & interactive controls */
+.button,
+.nav-write,
+.theme-toggle,
+.filter-button,
+.share-button,
+.pref-btn,
+.icon-action,
+.mobile-menu-toggle,
+.command-palette-close {
+    border-radius: var(--radius-sm) !important;
+}
+.button-dark,
+.nav-write,
+.theme-toggle,
+.topic-pill,
+.filter-chip,
+.action-pill,
+.status-pill,
+.story-tag-list span,
+.article-taxonomy a,
+.card-thumb-badge,
+.autosave-pill,
+.admin-badge,
+.nav-badge,
+.nav-search-trigger {
+    border-radius: var(--radius-pill) !important;
+}
+
+/* Form inputs, search bars, selects, textareas */
+.search-field,
+.category-select select,
+.date-filter,
+.admin-filter-bar select,
+.media-search input,
+.form-stack input,
+.form-stack textarea,
+.form-stack select,
+.editor-label input,
+.editor-label textarea,
+.editor-label select,
+.settings-form input:not([type="file"]),
+.settings-form textarea,
+.settings-form select,
+.comment-form input:not([type="hidden"]),
+.comment-form textarea,
+.newsletter-form input[type="email"],
+.taxonomy-fieldset,
+.rich-toolbar,
+.rich-editor {
+    border-radius: var(--radius-md) !important;
+}
+.rich-toolbar button {
+    border-radius: var(--radius-sm) !important;
+}
+
+/* Major cards & editorial surfaces */
+.masthead-manifesto,
+.lead-story,
+.newsletter-footer,
+.command-palette-panel,
+.editorial-interlude,
+.article-featured-image {
+    border-radius: var(--radius-xl) !important;
+}
+.featured-editorial-card,
+.archive-story.magazine-card,
+.popular-story,
+.related-story,
+.author-bio-card,
+.prev-next-card,
+.stat-card,
+.admin-shortcut,
+.auth-card,
+.profile-grid .auth-card,
+.post-table-wrap,
+.settings-form,
+.taxonomy-panel,
+.editor-panel,
+.publish-panel,
+.revision-panel,
+.comment-form,
+.public-comment,
+.moderation-comment,
+.notification-list,
+.media-card,
+.analytics-panel,
+.empty-state,
+.form-errors,
+.flash,
+.review-notice {
+    border-radius: var(--radius-lg) !important;
+}
+
+/* Inner media, thumbnails & small UI containers */
+.card-thumb,
+.featured-card-media,
+.popular-story img,
+.featured-image-preview,
+.homepage-image-preview,
+.media-preview,
+.serp-preview,
+.command-palette-item,
+.pagination a,
+.pagination span {
+    border-radius: var(--radius-md) !important;
+}
+.card-thumb,
+.featured-card-media {
+    border-bottom-left-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+}
+.palette-thumb,
+.search-kbd,
+.command-palette-footer kbd,
+.nav-search-trigger kbd {
+    border-radius: 6px !important;
+}
+
+/* Circular utility buttons */
+.archive-story-footer a,
+.back-to-top,
+.author-avatar,
+.brand-mark {
+    border-radius: 50% !important;
+}
+
+/* Table corner clipping so rounded border wraps cleanly */
+.post-table-wrap {
+    overflow: hidden;
+}
