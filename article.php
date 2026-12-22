@@ -25,6 +25,10 @@ $nextPost = null;
 $tocItems = [];
 $renderedContent = '';
 $totalReadSeconds = 0;
+$likeCount = 0;
+$viewerLiked = false;
+$viewerBookmarked = false;
+$signedInReader = current_author();
 if ($post) {
     $readingViewerKey = reading_time_viewer_key();
     $readTimeQuery = db()->prepare(
@@ -75,6 +79,20 @@ if ($post) {
     );
     $commentQuery->execute(['post_id' => $post['id']]);
     $articleComments = $commentQuery->fetchAll();
+
+    $likeCountQuery = db()->prepare('SELECT COUNT(*) FROM post_likes WHERE post_id = :post_id');
+    $likeCountQuery->execute(['post_id' => $post['id']]);
+    $likeCount = (int) $likeCountQuery->fetchColumn();
+
+    $likedCheck = db()->prepare('SELECT 1 FROM post_likes WHERE post_id = :post_id AND viewer_key = :viewer_key LIMIT 1');
+    $likedCheck->execute(['post_id' => $post['id'], 'viewer_key' => $readingViewerKey]);
+    $viewerLiked = (bool) $likedCheck->fetchColumn();
+
+    if ($signedInReader !== null) {
+        $bookmarkCheck = db()->prepare('SELECT 1 FROM bookmarks WHERE user_id = :user_id AND post_id = :post_id LIMIT 1');
+        $bookmarkCheck->execute(['user_id' => $signedInReader['id'], 'post_id' => $post['id']]);
+        $viewerBookmarked = (bool) $bookmarkCheck->fetchColumn();
+    }
 
     $prevQuery = db()->prepare(
         "SELECT title, slug, published_at FROM posts
@@ -224,6 +242,16 @@ require __DIR__ . '/includes/header.php';
                         <?php endforeach; ?>
                     </nav>
                 <?php endif; ?>
+                <div class="article-actions-rail" aria-label="Story actions">
+                    <button class="action-pill like-button<?= $viewerLiked ? ' is-active' : '' ?>" type="button" id="like-article-btn" data-post-id="<?= (int) $post['id'] ?>" aria-pressed="<?= $viewerLiked ? 'true' : 'false' ?>">
+                        <span class="action-icon" aria-hidden="true"><?= $viewerLiked ? '♥' : '♡' ?></span>
+                        <span class="action-label" id="like-count-label"><?= $likeCount ?></span>
+                    </button>
+                    <button class="action-pill bookmark-button<?= $viewerBookmarked ? ' is-active' : '' ?>" type="button" id="bookmark-article-btn" data-post-id="<?= (int) $post['id'] ?>" aria-pressed="<?= $viewerBookmarked ? 'true' : 'false' ?>">
+                        <span class="action-icon" aria-hidden="true"><?= $viewerBookmarked ? '◆' : '◇' ?></span>
+                        <span class="action-label"><?= $viewerBookmarked ? 'Saved' : 'Save' ?></span>
+                    </button>
+                </div>
                 <div class="share-toolbar" aria-label="Share this story">
                     <span class="eyebrow">Share</span>
                     <button class="share-button" type="button" id="copy-article-link" data-url="<?= h($shareUrl) ?>">Copy link</button>
@@ -316,6 +344,76 @@ require __DIR__ . '/includes/header.php';
             }
         }, { passive: true });
         updateProgress();
+    }
+
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfTokenValue = csrfMeta ? csrfMeta.content : '';
+
+    const likeBtn = document.getElementById('like-article-btn');
+    if (likeBtn) {
+        likeBtn.addEventListener('click', async () => {
+            likeBtn.disabled = true;
+            try {
+                const res = await fetch('post-like.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        post_id: Number(likeBtn.dataset.postId),
+                        csrf_token: csrfTokenValue
+                    })
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    likeBtn.classList.toggle('is-active', Boolean(data.liked));
+                    likeBtn.classList.remove('is-pop');
+                    void likeBtn.offsetWidth;
+                    likeBtn.classList.add('is-pop');
+                    likeBtn.setAttribute('aria-pressed', String(Boolean(data.liked)));
+                    const icon = likeBtn.querySelector('.action-icon');
+                    const label = document.getElementById('like-count-label');
+                    if (icon) icon.textContent = data.liked ? '♥' : '♡';
+                    if (label) label.textContent = String(data.count);
+                }
+            } catch (error) {
+                console.error('Could not update appreciation.', error);
+            } finally {
+                likeBtn.disabled = false;
+            }
+        });
+    }
+
+    const bookmarkBtn = document.getElementById('bookmark-article-btn');
+    if (bookmarkBtn) {
+        bookmarkBtn.addEventListener('click', async () => {
+            bookmarkBtn.disabled = true;
+            try {
+                const res = await fetch('bookmark-toggle.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        post_id: Number(bookmarkBtn.dataset.postId),
+                        csrf_token: csrfTokenValue
+                    })
+                });
+                const data = await res.json();
+                if (res.status === 401 && data.login_required) {
+                    window.location.href = 'login.php';
+                    return;
+                }
+                if (data.ok) {
+                    bookmarkBtn.classList.toggle('is-active', Boolean(data.saved));
+                    bookmarkBtn.setAttribute('aria-pressed', String(Boolean(data.saved)));
+                    const icon = bookmarkBtn.querySelector('.action-icon');
+                    const label = bookmarkBtn.querySelector('.action-label');
+                    if (icon) icon.textContent = data.saved ? '◆' : '◇';
+                    if (label) label.textContent = data.saved ? 'Saved' : 'Save';
+                }
+            } catch (error) {
+                console.error('Could not update reading list.', error);
+            } finally {
+                bookmarkBtn.disabled = false;
+            }
+        });
     }
 
     const copyLinkBtn = document.getElementById('copy-article-link');

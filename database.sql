@@ -287,3 +287,29 @@ CREATE TABLE IF NOT EXISTS media_files (
     CONSTRAINT fk_media_uploaded_by FOREIGN KEY (uploaded_by)
         REFERENCES authors (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS post_likes (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    post_id INT UNSIGNED NOT NULL,
+    viewer_key CHAR(64) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_post_likes_viewer (post_id, viewer_key),
+    KEY idx_post_likes_post (post_id),
+    CONSTRAINT fk_post_likes_post FOREIGN KEY (post_id)
+        REFERENCES posts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS bookmarks (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id INT UNSIGNED NOT NULL,
+    post_id INT UNSIGNED NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_bookmarks_user_post (user_id, post_id),
+    KEY idx_bookmarks_user (user_id, created_at),
+    CONSTRAINT fk_bookmarks_user FOREIGN KEY (user_id)
+        REFERENCES authors (id) ON DELETE CASCADE,
+    CONSTRAINT fk_bookmarks_post FOREIGN KEY (post_id)
+        REFERENCES posts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

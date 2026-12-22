@@ -37,6 +37,22 @@
     </div>
 </footer>
 <button class="back-to-top" id="back-to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<div class="command-palette" id="command-palette" role="dialog" aria-modal="true" aria-label="Search the journal" hidden>
+    <div class="command-palette-backdrop" data-close-palette></div>
+    <div class="command-palette-panel">
+        <div class="command-palette-input-row">
+            <span class="command-palette-icon" aria-hidden="true">⌕</span>
+            <input type="search" id="command-palette-input" placeholder="Search stories, topics, or authors…" autocomplete="off" spellcheck="false">
+            <button type="button" class="command-palette-close" data-close-palette aria-label="Close search">ESC</button>
+        </div>
+        <div class="command-palette-results" id="command-palette-results" role="listbox" aria-label="Search results"></div>
+        <div class="command-palette-footer">
+            <span><kbd>↑</kbd> <kbd>↓</kbd> navigate</span>
+            <span><kbd>↵</kbd> open story</span>
+            <span><kbd>ESC</kbd> close</span>
+        </div>
+    </div>
+</div>
 <script>
 (() => {
     const themeToggle = document.querySelector('.theme-toggle');
@@ -205,6 +221,111 @@
         });
         wrapper.appendChild(toggle);
     });
+
+    const palette = document.getElementById('command-palette');
+    const paletteInput = document.getElementById('command-palette-input');
+    const paletteResults = document.getElementById('command-palette-results');
+    const openPaletteBtn = document.getElementById('open-command-palette');
+
+    if (palette && paletteInput && paletteResults) {
+        let searchTimer = null;
+        let activeIndex = -1;
+        let lastTrigger = null;
+
+        const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[char]));
+
+        const renderPaletteItems = (items) => {
+            activeIndex = -1;
+            if (!items || items.length === 0) {
+                paletteResults.innerHTML = '<div class="command-palette-empty">No matching stories found. Try another keyword.</div>';
+                return;
+            }
+            paletteResults.innerHTML = items.map((item) => `
+                <a class="command-palette-item" role="option" href="${escapeHtml(item.url)}">
+                    ${item.image
+                        ? `<img class="palette-thumb" src="${escapeHtml(item.image)}" alt="">`
+                        : `<span class="palette-thumb palette-thumb-fallback" aria-hidden="true">f.</span>`}
+                    <span class="palette-item-body">
+                        <strong>${escapeHtml(item.title)}</strong>
+                        <small>${escapeHtml(item.category)} · ${escapeHtml(item.author)} · ${escapeHtml(item.date)}</small>
+                    </span>
+                    <span class="palette-arrow" aria-hidden="true">↗</span>
+                </a>
+            `).join('');
+        };
+
+        const runPaletteSearch = async (query) => {
+            try {
+                const res = await fetch('api/search.php?q=' + encodeURIComponent(query));
+                const data = await res.json();
+                if (data.ok) {
+                    renderPaletteItems(data.results);
+                }
+            } catch (error) {
+                paletteResults.innerHTML = '<div class="command-palette-empty">Search is temporarily unavailable.</div>';
+            }
+        };
+
+        const openPalette = () => {
+            lastTrigger = document.activeElement;
+            palette.hidden = false;
+            document.body.classList.add('palette-open');
+            paletteInput.focus();
+            paletteInput.select();
+            runPaletteSearch(paletteInput.value.trim());
+        };
+
+        const closePalette = () => {
+            palette.hidden = true;
+            document.body.classList.remove('palette-open');
+            if (lastTrigger instanceof HTMLElement) {
+                lastTrigger.focus();
+            }
+        };
+
+        if (openPaletteBtn) {
+            openPaletteBtn.addEventListener('click', openPalette);
+        }
+        palette.querySelectorAll('[data-close-palette]').forEach((el) => {
+            el.addEventListener('click', closePalette);
+        });
+        paletteInput.addEventListener('input', () => {
+            window.clearTimeout(searchTimer);
+            searchTimer = window.setTimeout(() => runPaletteSearch(paletteInput.value.trim()), 150);
+        });
+        palette.addEventListener('keydown', (event) => {
+            const items = Array.from(paletteResults.querySelectorAll('.command-palette-item'));
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                closePalette();
+            } else if (event.key === 'ArrowDown' && items.length > 0) {
+                event.preventDefault();
+                activeIndex = (activeIndex + 1) % items.length;
+                items.forEach((el, idx) => el.classList.toggle('is-selected', idx === activeIndex));
+                items[activeIndex].scrollIntoView({ block: 'nearest' });
+            } else if (event.key === 'ArrowUp' && items.length > 0) {
+                event.preventDefault();
+                activeIndex = (activeIndex - 1 + items.length) % items.length;
+                items.forEach((el, idx) => el.classList.toggle('is-selected', idx === activeIndex));
+                items[activeIndex].scrollIntoView({ block: 'nearest' });
+            } else if (event.key === 'Enter' && activeIndex >= 0 && items[activeIndex]) {
+                event.preventDefault();
+                items[activeIndex].click();
+            }
+        });
+        document.addEventListener('keydown', (event) => {
+            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+                event.preventDefault();
+                if (palette.hidden) {
+                    openPalette();
+                } else {
+                    closePalette();
+                }
+            }
+        });
+    }
 
     const backToTop = document.getElementById('back-to-top');
     if (backToTop) {

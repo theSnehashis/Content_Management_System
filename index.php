@@ -160,8 +160,18 @@ require __DIR__ . '/includes/header.php';
             <div class="manifesto-footer"><span>Ideas, people &amp; places</span><span aria-hidden="true">FN—01</span></div>
         </aside>
     </div>
-    <div class="masthead-bottom"><span>Thoughtful writing, made to be read slowly.</span><span><?= number_format($totalPosts) ?> <?= $totalPosts === 1 ? 'story' : 'stories' ?> <?= $query !== '' || $category !== '' || $tag !== '' || $from !== '' || $to !== '' ? 'found' : 'in the journal' ?></span></div>
+    <div class="masthead-bottom"><span>Thoughtful writing, made to be read slowly.</span><span><?= number_format($totalPosts) ?> <?= $totalPosts === 1 ? 'story' : 'stories' ?> <?= $hasActiveFilters ? 'found' : 'in the journal' ?></span></div>
 </section>
+
+<?php if ($categories !== []): ?>
+    <nav class="quick-topics" aria-label="Browse by topic">
+        <span class="quick-topics-label">Topics</span>
+        <a class="topic-pill<?= $category === '' && $tag === '' ? ' is-active' : '' ?>" href="index.php#latest">All stories</a>
+        <?php foreach ($categories as $topic): ?>
+            <a class="topic-pill<?= $category === $topic['slug'] ? ' is-active' : '' ?>" href="<?= h($filterUrl(['category' => (string) $topic['slug']])) ?>"><?= h((string) $topic['name']) ?></a>
+        <?php endforeach; ?>
+    </nav>
+<?php endif; ?>
 
 <?php if (count($popularPosts) > 1): ?>
     <section class="popular-section">
@@ -226,18 +236,38 @@ require __DIR__ . '/includes/header.php';
         </article>
         <?php if ($archivePosts !== []): ?>
             <div class="archive-heading"><span>MORE FROM THE JOURNAL</span><span>CONTINUE READING ↓</span></div>
-            <div class="archive-grid">
+            <div class="archive-grid magazine-grid">
                 <?php foreach ($archivePosts as $index => $post): ?>
                     <?php $readMinutes = reading_time_minutes((string) $post['content']); ?>
-                    <article class="archive-story">
-                        <div class="story-meta"><span class="story-index">No. <?= str_pad((string) ($offset + $index + 2), 2, '0', STR_PAD_LEFT) ?></span><span><?= h((string) $post['category_names']) ?></span><time><?= h(format_date((string) $post['published_at'])) ?></time></div>
-                        <h3><a href="<?= h(article_url((string) $post['slug'])) ?>"><?= h((string) $post['title']) ?></a></h3>
-                        <p><?= h((string) $post['excerpt']) ?></p>
-                        <?php if ($post['tag_names']): ?><p class="story-tag-list"><?php foreach (explode(', ', (string) $post['tag_names']) as $tagName): ?><span><?= h($tagName) ?></span><?php endforeach; ?></p><?php endif; ?>
-                        <div class="archive-story-footer"><span><?= h((string) $post['author_name']) ?> <span aria-hidden="true">·</span> <?= $readMinutes ?> min read</span><a href="<?= h(article_url((string) $post['slug'])) ?>" aria-label="Read <?= h((string) $post['title']) ?>">↗</a></div>
+                    <article class="archive-story magazine-card">
+                        <a class="card-thumb<?= !empty($post['featured_image']) ? '' : ' card-thumb-fallback' ?>" href="<?= h(article_url((string) $post['slug'])) ?>" aria-label="Read <?= h((string) $post['title']) ?>">
+                            <?php if (!empty($post['featured_image'])): ?>
+                                <img src="<?= h((string) $post['featured_image']) ?>" alt="" loading="lazy">
+                            <?php else: ?>
+                                <span>No. <?= str_pad((string) ($offset + $index + 2), 2, '0', STR_PAD_LEFT) ?></span>
+                            <?php endif; ?>
+                            <em class="card-thumb-badge"><?= h((string) $post['category_names']) ?></em>
+                        </a>
+                        <div class="card-body">
+                            <div class="story-meta"><span class="story-index">No. <?= str_pad((string) ($offset + $index + 2), 2, '0', STR_PAD_LEFT) ?></span><time><?= h(format_date((string) $post['published_at'])) ?></time></div>
+                            <h3><a href="<?= h(article_url((string) $post['slug'])) ?>"><?= h((string) $post['title']) ?></a></h3>
+                            <p><?= h((string) $post['excerpt']) ?></p>
+                            <?php if ($post['tag_names']): ?><p class="story-tag-list"><?php foreach (explode(', ', (string) $post['tag_names']) as $tagName): ?><span><?= h($tagName) ?></span><?php endforeach; ?></p><?php endif; ?>
+                            <div class="archive-story-footer"><span><?= h((string) $post['author_name']) ?> <span aria-hidden="true">·</span> <?= $readMinutes ?> min read</span><a href="<?= h(article_url((string) $post['slug'])) ?>" aria-label="Read <?= h((string) $post['title']) ?>">↗</a></div>
+                        </div>
                     </article>
                 <?php endforeach; ?>
             </div>
+        <?php endif; ?>
+        <?php if ($page === 1 && !$hasActiveFilters): ?>
+            <section class="editorial-interlude" aria-label="Journal philosophy">
+                <p class="eyebrow">A slower internet</p>
+                <blockquote>“The things worth noticing rarely shout. Good writing gives them room to speak.”</blockquote>
+                <div class="editorial-interlude-actions">
+                    <a class="button button-dark" href="register.php">Write for <?= h(site_setting('site_name', 'Fieldnotes')) ?> <span aria-hidden="true">↗</span></a>
+                    <a class="text-link" href="feed.xml">Subscribe via RSS <span aria-hidden="true">↗</span></a>
+                </div>
+            </section>
         <?php endif; ?>
         <?php if ($totalPages > 1): ?><nav class="pagination" aria-label="Story pages"><?php if ($page > 1): ?><a href="?q=<?= urlencode($query) ?>&amp;category=<?= urlencode($category) ?>&amp;tag=<?= urlencode($tag) ?>&amp;from=<?= urlencode($from) ?>&amp;to=<?= urlencode($to) ?>&amp;page=<?= $page - 1 ?>#latest">← Previous</a><?php endif; ?><span>Page <?= $page ?> of <?= $totalPages ?></span><?php if ($page < $totalPages): ?><a href="?q=<?= urlencode($query) ?>&amp;category=<?= urlencode($category) ?>&amp;tag=<?= urlencode($tag) ?>&amp;from=<?= urlencode($from) ?>&amp;to=<?= urlencode($to) ?>&amp;page=<?= $page + 1 ?>#latest">Next →</a><?php endif; ?></nav><?php endif; ?>
     <?php endif; ?>

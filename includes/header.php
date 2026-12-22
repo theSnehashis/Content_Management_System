@@ -31,6 +31,7 @@ if ($author !== null) {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="<?= h(csrf_token()) ?>">
     <base href="<?= h(rtrim(APP_BASE_URL, '/') . '/') ?>">
     <meta name="theme-color" content="#f3f0e8">
     <title><?= h($pageTitle) ?> · <?= h($siteName) ?></title>
@@ -86,7 +87,13 @@ if ($author !== null) {
         </button>
         <nav class="main-nav" id="main-navigation" aria-label="Main navigation">
             <a class="<?= $activePage === 'home' ? 'is-active' : '' ?>" href="index.php">Stories</a>
+            <button class="nav-search-trigger" type="button" id="open-command-palette" aria-label="Search stories" title="Search stories (Ctrl+K)">
+                <span aria-hidden="true">⌕</span>
+                <span>Search</span>
+                <kbd>⌘K</kbd>
+            </button>
             <?php if ($author !== null): ?>
+                <a class="<?= $activePage === 'bookmarks' ? 'is-active' : '' ?>" href="bookmarks.php">Saved</a>
                 <a class="<?= in_array($activePage, ['dashboard', 'admin'], true) ? 'is-active' : '' ?>" href="<?= h($workspaceHref) ?>"><?= h($workspaceLabel) ?></a>
                 <?php if (in_array($author['role'], ['author', 'editor', 'super_admin'], true)): ?>
                     <a class="<?= $activePage === 'media' ? 'is-active' : '' ?>" href="admin-media.php">Media</a>
@@ -103,13 +110,13 @@ if ($author !== null) {
                     <button class="nav-link-button" type="submit">Sign out</button>
                 </form>
             <?php else: ?>
-                <a href="login.php">Author sign in</a>
+                <a href="login.php">Sign in</a>
                 <a class="nav-admin" href="admin-login.php">Admin</a>
                 <a class="nav-write" href="register.php">Become an author <span aria-hidden="true">↗</span></a>
             <?php endif; ?>
             <button class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode" aria-pressed="false">
                 <span class="theme-toggle-icon" aria-hidden="true">◐</span>
-                <span class="theme-toggle-label">Dark mode</span>
+                <span class="theme-toggle-label">Dark</span>
             </button>
         </nav>
     </div>
