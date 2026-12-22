@@ -252,6 +252,15 @@ require __DIR__ . '/includes/header.php';
                         <span class="action-label"><?= $viewerBookmarked ? 'Saved' : 'Save' ?></span>
                     </button>
                 </div>
+                <div class="reader-prefs" aria-label="Reading display settings">
+                    <span class="eyebrow">Display</span>
+                    <div class="reader-prefs-row">
+                        <button type="button" class="pref-btn" data-reader-size="sm" aria-label="Small text">A-</button>
+                        <button type="button" class="pref-btn is-active" data-reader-size="md" aria-label="Default text">A</button>
+                        <button type="button" class="pref-btn" data-reader-size="lg" aria-label="Large text">A+</button>
+                        <button type="button" class="pref-btn" data-reader-font="toggle" aria-label="Toggle serif or sans font">Serif</button>
+                    </div>
+                </div>
                 <div class="share-toolbar" aria-label="Share this story">
                     <span class="eyebrow">Share</span>
                     <button class="share-button" type="button" id="copy-article-link" data-url="<?= h($shareUrl) ?>">Copy link</button>
@@ -344,6 +353,41 @@ require __DIR__ . '/includes/header.php';
             }
         }, { passive: true });
         updateProgress();
+    }
+
+    const articleEl = document.getElementById('article-body');
+    const sizeBtns = document.querySelectorAll('[data-reader-size]');
+    const fontBtn = document.querySelector('[data-reader-font="toggle"]');
+    if (articleEl && (sizeBtns.length || fontBtn)) {
+        const applyPrefs = (prefs) => {
+            articleEl.dataset.readSize = prefs.size || 'md';
+            articleEl.dataset.readFont = prefs.font || 'serif';
+            sizeBtns.forEach((btn) => btn.classList.toggle('is-active', btn.dataset.readerSize === articleEl.dataset.readSize));
+            if (fontBtn) fontBtn.textContent = articleEl.dataset.readFont === 'sans' ? 'Sans' : 'Serif';
+        };
+        let savedPrefs = { size: 'md', font: 'serif' };
+        try {
+            const raw = localStorage.getItem('fieldnotes-reader-prefs');
+            if (raw) savedPrefs = { ...savedPrefs, ...JSON.parse(raw) };
+        } catch (e) {}
+        applyPrefs(savedPrefs);
+        const persist = () => {
+            try { localStorage.setItem('fieldnotes-reader-prefs', JSON.stringify(savedPrefs)); } catch (e) {}
+        };
+        sizeBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                savedPrefs.size = btn.dataset.readerSize || 'md';
+                applyPrefs(savedPrefs);
+                persist();
+            });
+        });
+        if (fontBtn) {
+            fontBtn.addEventListener('click', () => {
+                savedPrefs.font = savedPrefs.font === 'sans' ? 'serif' : 'sans';
+                applyPrefs(savedPrefs);
+                persist();
+            });
+        }
     }
 
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');

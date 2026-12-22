@@ -84,10 +84,13 @@ $leadPost = $posts[0] ?? null;
 $archivePosts = array_slice($posts, 1);
 
 $categories = db()->query(
-    "SELECT DISTINCT c.name, c.slug FROM categories c
+    "SELECT c.name, c.slug, COUNT(DISTINCT p.id) AS story_count
+     FROM categories c
      JOIN post_categories pc ON pc.category_id = c.id
      JOIN posts p ON p.id = pc.post_id
-     WHERE p.status = 'published' AND p.published_at <= NOW() ORDER BY c.name"
+     WHERE p.status = 'published' AND p.published_at <= NOW()
+     GROUP BY c.id, c.name, c.slug
+     ORDER BY c.name"
 )->fetchAll();
 $tags = db()->query(
     "SELECT DISTINCT t.name, t.slug FROM tags t
@@ -168,7 +171,7 @@ require __DIR__ . '/includes/header.php';
         <span class="quick-topics-label">Topics</span>
         <a class="topic-pill<?= $category === '' && $tag === '' ? ' is-active' : '' ?>" href="index.php#latest">All stories</a>
         <?php foreach ($categories as $topic): ?>
-            <a class="topic-pill<?= $category === $topic['slug'] ? ' is-active' : '' ?>" href="<?= h($filterUrl(['category' => (string) $topic['slug']])) ?>"><?= h((string) $topic['name']) ?></a>
+            <a class="topic-pill<?= $category === $topic['slug'] ? ' is-active' : '' ?>" href="<?= h($filterUrl(['category' => (string) $topic['slug']])) ?>"><?= h((string) $topic['name']) ?> <span class="topic-count"><?= (int) $topic['story_count'] ?></span></a>
         <?php endforeach; ?>
     </nav>
 <?php endif; ?>
@@ -179,10 +182,23 @@ require __DIR__ . '/includes/header.php';
         <div class="popular-story-grid"><?php foreach ($popularPosts as $popular): ?><a href="<?= h(article_url((string) $popular['slug'])) ?>" class="popular-story"><span><?= number_format((int) $popular['views']) ?> reads</span><strong><?= h((string) $popular['title']) ?></strong><small><?= h((string) $popular['excerpt']) ?></small></a><?php endforeach; ?></div>
     </section>
 <?php endif; ?>
-<?php if ($featuredPosts !== []): ?>
+<?php if ($featuredPosts !== [] && $page === 1 && !$hasActiveFilters): ?>
     <section class="popular-section featured-section">
         <div class="section-heading"><div><p class="eyebrow">From the editors</p><h2>Worth your time</h2></div></div>
-        <div class="popular-story-grid"><?php foreach ($featuredPosts as $featured): ?><a href="<?= h(article_url((string) $featured['slug'])) ?>" class="popular-story"><?php if (!empty($featured['featured_image'])): ?><img src="<?= h((string) $featured['featured_image']) ?>" alt="" loading="lazy"><?php endif; ?><span>Editor's pick</span><strong><?= h((string) $featured['title']) ?></strong><small><?= h((string) $featured['excerpt']) ?></small></a><?php endforeach; ?></div>
+        <div class="featured-editorial-grid">
+            <?php foreach ($featuredPosts as $fIdx => $featured): ?>
+                <a href="<?= h(article_url((string) $featured['slug'])) ?>" class="featured-editorial-card">
+                    <?php if (!empty($featured['featured_image'])): ?>
+                        <div class="featured-card-media"><img src="<?= h((string) $featured['featured_image']) ?>" alt="" loading="lazy"></div>
+                    <?php endif; ?>
+                    <div class="featured-card-copy">
+                        <span class="featured-card-index">0<?= $fIdx + 1 ?> · Editor's pick</span>
+                        <strong><?= h((string) $featured['title']) ?></strong>
+                        <small><?= h((string) $featured['excerpt']) ?></small>
+                    </div>
+                </a>
+            <?php endforeach; ?>
+        </div>
     </section>
 <?php endif; ?>
 

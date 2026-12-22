@@ -392,25 +392,44 @@ require __DIR__ . '/includes/header.php';
         <?= csrf_field() ?>
         <input type="hidden" name="featured_image_existing" value="<?= h((string) $featuredImage) ?>">
         <div class="editor-main">
-            <label class="editor-label">Story title
-                <input class="title-input" name="title" type="text" value="<?= h($title) ?>" maxlength="180" placeholder="Give your story a thoughtful title…" required>
+            <label class="editor-label">
+                <span class="label-row">Story title <span class="char-counter" data-for="story-title" data-max="180">0 / 180</span></span>
+                <input class="title-input" id="story-title" name="title" type="text" value="<?= h($title) ?>" maxlength="180" placeholder="Give your story a thoughtful title…" required>
             </label>
             <div class="editor-label">
-                <span>The story</span>
-                <div class="rich-toolbar" role="toolbar" aria-label="Text formatting">
-                    <button type="button" data-command="bold" aria-label="Bold"><strong>B</strong></button>
-                    <button type="button" data-command="italic" aria-label="Italic"><em>I</em></button>
-                    <button type="button" data-command="insertUnorderedList" aria-label="Bulleted list">• List</button>
-                    <button type="button" data-command="formatBlock" data-value="blockquote" aria-label="Quote">Quote</button>
+                <span class="label-row">The story <span class="editor-metrics" id="editor-metrics">0 words · 1 min read</span></span>
+                <div class="rich-toolbar pro-toolbar" role="toolbar" aria-label="Text formatting">
+                    <button type="button" data-command="formatBlock" data-value="h2" title="Heading 2" aria-label="Heading 2">H2</button>
+                    <button type="button" data-command="formatBlock" data-value="h3" title="Heading 3" aria-label="Heading 3">H3</button>
+                    <span class="toolbar-sep" aria-hidden="true"></span>
+                    <button type="button" data-command="bold" title="Bold (Ctrl+B)" aria-label="Bold"><strong>B</strong></button>
+                    <button type="button" data-command="italic" title="Italic (Ctrl+I)" aria-label="Italic"><em>I</em></button>
+                    <button type="button" data-command="underline" title="Underline (Ctrl+U)" aria-label="Underline"><u>U</u></button>
+                    <span class="toolbar-sep" aria-hidden="true"></span>
+                    <button type="button" data-command="formatBlock" data-value="blockquote" title="Blockquote" aria-label="Quote">“ Quote</button>
+                    <button type="button" data-command="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list">• List</button>
+                    <button type="button" data-command="insertOrderedList" title="Numbered list" aria-label="Numbered list">1. List</button>
+                    <span class="toolbar-sep" aria-hidden="true"></span>
+                    <button type="button" data-action="link" title="Insert link" aria-label="Insert link">Link</button>
+                    <button type="button" data-action="code" title="Inline code" aria-label="Inline code">&lt;/&gt;</button>
+                    <button type="button" data-command="insertHorizontalRule" title="Divider line" aria-label="Insert divider">—</button>
+                    <button type="button" data-command="formatBlock" data-value="p" title="Normal paragraph" aria-label="Paragraph">¶</button>
+                    <span class="autosave-pill" id="autosave-status" aria-live="polite">Ready</span>
                 </div>
                 <div class="content-input rich-editor" id="rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Story content"><?= $content ?></div>
                 <textarea class="sr-only" name="content" id="story-content" aria-hidden="true" tabindex="-1"><?= h($content) ?></textarea>
-                <span class="field-help">Use the toolbar for basic formatting. Unsafe HTML is removed when you save.</span>
+                <span class="field-help">Use H2/H3 headings to automatically generate a Table of Contents on the article page. Unsafe HTML is sanitized on save.</span>
             </div>
             <div class="editor-panel">
                 <p class="eyebrow">Search appearance</p>
-                <label class="editor-label">SEO title <span class="optional-label">Optional</span><input name="seo_title" type="text" value="<?= h($seoTitle) ?>" maxlength="180"></label>
-                <label class="editor-label">Meta description <span class="optional-label">Optional</span><textarea name="meta_description" rows="3" maxlength="320"><?= h($metaDescription) ?></textarea></label>
+                <label class="editor-label"><span class="label-row">SEO title <span class="char-counter" data-for="seo-title-input" data-max="180">0 / 180</span></span><input id="seo-title-input" name="seo_title" type="text" value="<?= h($seoTitle) ?>" maxlength="180" placeholder="Defaults to your story title"></label>
+                <label class="editor-label"><span class="label-row">Meta description <span class="char-counter" data-for="meta-desc-input" data-max="320">0 / 320</span></span><textarea id="meta-desc-input" name="meta_description" rows="3" maxlength="320" placeholder="Defaults to your short summary"><?= h($metaDescription) ?></textarea></label>
+                <div class="serp-preview" aria-label="Search result preview">
+                    <span class="serp-eyebrow">Search engine preview</span>
+                    <div class="serp-url"><?= h(rtrim(APP_BASE_URL, '/')) ?>/story/your-story/</div>
+                    <div class="serp-title" id="serp-preview-title"><?= h($seoTitle !== '' ? $seoTitle : ($title !== '' ? $title : 'Your story title')) ?> · <?= h(site_setting('site_name', 'Fieldnotes')) ?></div>
+                    <div class="serp-desc" id="serp-preview-desc"><?= h($metaDescription !== '' ? $metaDescription : ($excerptText !== '' ? $excerptText : 'A thoughtful preview of how your story will appear in search results.')) ?></div>
+                </div>
             </div>
         </div>
         <aside class="editor-sidebar">
@@ -425,13 +444,14 @@ require __DIR__ . '/includes/header.php';
                 <?php if ($tagOptions !== []): ?><fieldset class="taxonomy-fieldset"><legend>Tags <span class="optional-label">Optional</span></legend>
                     <?php foreach ($tagOptions as $option): $optionId = (int) $option['id']; ?><label class="taxonomy-choice"><input type="checkbox" name="tags[]" value="<?= $optionId ?>" <?= in_array($optionId, $tagIds, true) ? 'checked' : '' ?>><span><?= h((string) $option['name']) ?></span></label><?php endforeach; ?>
                 </fieldset><?php endif; ?>
-                <label class="editor-label">Short summary <span class="optional-label">Optional</span><textarea name="excerpt" rows="4" maxlength="320" placeholder="A few lines to invite readers in…"><?= h($excerptText) ?></textarea><span class="field-help">Up to 320 characters.</span></label>
+                <label class="editor-label"><span class="label-row">Short summary <span class="char-counter" data-for="excerpt-input" data-max="320">0 / 320</span></span><textarea id="excerpt-input" name="excerpt" rows="4" maxlength="320" placeholder="A few lines to invite readers in…"><?= h($excerptText) ?></textarea><span class="field-help">Shown on story cards and social previews.</span></label>
                 <label class="editor-label">Choose from media library <span class="optional-label">Optional</span>
                     <select name="featured_media_id"><option value="">Keep current image</option><?php foreach ($mediaOptions as $mediaOption): ?><option value="<?= (int) $mediaOption['id'] ?>" <?= $featuredMediaId === (string) $mediaOption['id'] ? 'selected' : '' ?>><?= h((string) $mediaOption['original_name']) ?></option><?php endforeach; ?></select>
                 </label>
                 <a class="text-link" href="admin-media.php" target="_blank" rel="noopener">Open full media library ↗</a>
-                <label class="editor-label">Upload a new featured image <span class="optional-label">JPEG, PNG or WebP · 5 MB max</span><input name="featured_image" type="file" accept="image/jpeg,image/png,image/webp"></label>
-                <?php if ($featuredImage): ?><img class="featured-image-preview" src="<?= h((string) $featuredImage) ?>" alt="Current featured image"><label class="checkbox-label"><input type="checkbox" name="remove_featured_image" value="1"> Remove featured image</label><?php endif; ?>
+                <label class="editor-label">Upload a new featured image <span class="optional-label">JPEG, PNG or WebP · 5 MB max</span><input id="featured-image-input" name="featured_image" type="file" accept="image/jpeg,image/png,image/webp"></label>
+                <img class="featured-image-preview" id="live-image-preview" src="<?= $featuredImage ? h((string) $featuredImage) : '' ?>" alt="Featured image preview" <?= $featuredImage ? '' : 'hidden' ?>>
+                <?php if ($featuredImage): ?><label class="checkbox-label"><input type="checkbox" name="remove_featured_image" value="1"> Remove featured image</label><?php endif; ?>
             </div>
             <div class="editor-panel publish-panel">
                 <p class="eyebrow">Ready to share?</p>
@@ -468,15 +488,130 @@ const richEditor = document.getElementById('rich-editor');
 const storyContent = document.getElementById('story-content');
 const storyStatus = document.querySelector('select[name="status"]');
 const saveStoryLabel = document.getElementById('save-story-label');
+const editorMetrics = document.getElementById('editor-metrics');
+const autosaveStatus = document.getElementById('autosave-status');
+const titleInput = document.getElementById('story-title');
+const excerptInput = document.getElementById('excerpt-input');
+const seoTitleInput = document.getElementById('seo-title-input');
+const metaDescInput = document.getElementById('meta-desc-input');
+const serpTitle = document.getElementById('serp-preview-title');
+const serpDesc = document.getElementById('serp-preview-desc');
+const imageInput = document.getElementById('featured-image-input');
+const imagePreview = document.getElementById('live-image-preview');
+const siteBrandName = <?= json_encode(site_setting('site_name', 'Fieldnotes')) ?>;
 const isEditorialUser = <?= $editorialAccess ? 'true' : 'false' ?>;
+const draftKey = 'fieldnotes-draft:' + <?= json_encode($postId !== null ? (string) $postId : 'new') ?>;
+
 document.querySelectorAll('.rich-toolbar button').forEach((button) => {
     button.addEventListener('click', () => {
         richEditor.focus();
+        if (button.dataset.action === 'link') {
+            const url = window.prompt('Enter link URL (https://...)');
+            if (url && /^(https?:\/\/|\/|#)/i.test(url.trim())) {
+                document.execCommand('createLink', false, url.trim());
+            }
+            return;
+        }
+        if (button.dataset.action === 'code') {
+            const selection = window.getSelection();
+            const text = selection ? selection.toString() : '';
+            if (text) {
+                document.execCommand('insertHTML', false, '<code>' + text.replace(/[<>&]/g, (c) => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])) + '</code>');
+            }
+            return;
+        }
         const command = button.dataset.command;
-        document.execCommand(command, false, button.dataset.value || null);
+        if (command) {
+            document.execCommand(command, false, button.dataset.value || null);
+        }
+        updateEditorMetrics();
+        scheduleAutosave();
     });
 });
-storyForm.addEventListener('submit', () => { storyContent.value = richEditor.innerHTML; });
+
+const updateEditorMetrics = () => {
+    const text = (richEditor.innerText || '').trim();
+    const words = text === '' ? 0 : text.split(/\s+/).filter(Boolean).length;
+    const minutes = Math.max(1, Math.ceil(words / 220));
+    if (editorMetrics) {
+        editorMetrics.textContent = `${words.toLocaleString()} ${words === 1 ? 'word' : 'words'} · ${minutes} min read`;
+    }
+};
+
+const syncCountersAndSerp = () => {
+    document.querySelectorAll('.char-counter').forEach((el) => {
+        const input = document.getElementById(el.dataset.for || '');
+        if (input) {
+            const len = input.value.length;
+            const max = el.dataset.max || '';
+            el.textContent = `${len} / ${max}`;
+            el.classList.toggle('is-near-limit', max && len > Number(max) * 0.85);
+        }
+    });
+    if (serpTitle) {
+        const t = (seoTitleInput?.value || '').trim() || (titleInput?.value || '').trim() || 'Your story title';
+        serpTitle.textContent = `${t} · ${siteBrandName}`;
+    }
+    if (serpDesc) {
+        serpDesc.textContent = (metaDescInput?.value || '').trim()
+            || (excerptInput?.value || '').trim()
+            || 'A thoughtful preview of how your story will appear in search results.';
+    }
+};
+
+let autosaveTimer = null;
+const scheduleAutosave = () => {
+    if (!autosaveStatus) return;
+    autosaveStatus.textContent = 'Saving…';
+    window.clearTimeout(autosaveTimer);
+    autosaveTimer = window.setTimeout(() => {
+        try {
+            localStorage.setItem(draftKey, JSON.stringify({
+                title: titleInput?.value || '',
+                content: richEditor.innerHTML,
+                excerpt: excerptInput?.value || '',
+                savedAt: Date.now()
+            }));
+            autosaveStatus.textContent = 'Saved locally';
+        } catch (e) {
+            autosaveStatus.textContent = 'Autosave off';
+        }
+    }, 650);
+};
+
+if (imageInput && imagePreview) {
+    imageInput.addEventListener('change', () => {
+        const file = imageInput.files && imageInput.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            if (typeof event.target?.result === 'string') {
+                imagePreview.src = event.target.result;
+                imagePreview.hidden = false;
+            }
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+[titleInput, excerptInput, seoTitleInput, metaDescInput].forEach((input) => {
+    if (input) {
+        input.addEventListener('input', () => {
+            syncCountersAndSerp();
+            scheduleAutosave();
+        });
+    }
+});
+richEditor.addEventListener('input', () => {
+    updateEditorMetrics();
+    scheduleAutosave();
+});
+
+storyForm.addEventListener('submit', () => {
+    storyContent.value = richEditor.innerHTML;
+    try { localStorage.removeItem(draftKey); } catch (e) {}
+});
+
 const updateSaveLabel = () => {
     saveStoryLabel.textContent = storyStatus.value === 'published' ? 'Publish story'
         : storyStatus.value === 'scheduled' ? 'Schedule story'
@@ -485,5 +620,7 @@ const updateSaveLabel = () => {
 };
 storyStatus.addEventListener('change', updateSaveLabel);
 updateSaveLabel();
+updateEditorMetrics();
+syncCountersAndSerp();
 </script>
 <?php require __DIR__ . '/includes/footer.php'; ?>
