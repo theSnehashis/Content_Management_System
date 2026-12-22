@@ -331,6 +331,7 @@ require __DIR__ . '/includes/header.php';
                     <span class="eyebrow">Share</span>
                     <button class="share-button" type="button" id="copy-article-link" data-url="<?= h($shareUrl) ?>">Copy link</button>
                     <a class="share-button" href="mailto:?subject=<?= rawurlencode((string) $post['title']) ?>&amp;body=<?= rawurlencode($shareUrl) ?>">Email</a>
+                    <button class="share-button" type="button" onclick="window.print()" aria-label="Print or save as PDF">Print / PDF</button>
                 </div>
             </aside>
             <div class="article-content<?= $canReadFull ? '' : ' is-paywalled' ?>" id="article-content-text">

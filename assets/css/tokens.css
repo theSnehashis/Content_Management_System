@@ -1,0 +1,61 @@
+/* ==========================================================================
+   Fieldnotes — Single-Source-of-Truth Design Tokens & View Transitions
+   Light & Dark mode · WCAG AA contrast · Soft radii · Tinted elevation
+   ========================================================================== */
+
+@view-transition {
+    navigation: auto;
+}
+
+:root {
+    --paper: #f3f0e8;
+    --white: #fcfaf5;
+    --ink: #1b241f;
+    --muted: #5a6159; /* WCAG AA >= 4.9:1 on #f3f0e8 */
+    --line: #d9d4c8;
+    --green: #a9402b; /* WCAG AA >= 4.8:1 on #fcfaf5 */
+    --green-dark: #863120;
+    --orange: #c69642;
+    --serif: "Newsreader", Georgia, serif;
+    --sans: "DM Sans", Arial, sans-serif;
+    --mono: "IBM Plex Mono", monospace;
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 20px;
+    --radius-pill: 999px;
+
+    --v2-shadow-sm: 0 2px 8px rgba(27, 36, 31, .04), 0 8px 20px rgba(27, 36, 31, .04);
+    --v2-shadow-md: 0 6px 18px rgba(27, 36, 31, .06), 0 20px 44px rgba(27, 36, 31, .07);
+    --v2-shadow-lg: 0 12px 32px rgba(27, 36, 31, .09), 0 32px 72px rgba(27, 36, 31, .11);
+    --v2-border: rgba(27, 36, 31, .09);
+    --v2-surface-glass: rgba(252, 250, 245, .82);
+}
+
+html[data-theme="dark"] {
+    --paper: #111815;
+    --white: #1b2320;
+    --ink: #f2eee5;
+    --muted: #b5b9b0; /* WCAG AA >= 6.8:1 on #1b2320 */
+    --line: #39413b;
+    --green: #eb9d80;
+    --green-dark: #f4b69e;
+    --orange: #dcb46e;
+
+    --v2-shadow-sm: 0 4px 14px rgba(0, 0, 0, .28);
+    --v2-shadow-md: 0 12px 34px rgba(0, 0, 0, .38);
+    --v2-shadow-lg: 0 20px 58px rgba(0, 0, 0, .5);
+    --v2-border: rgba(242, 238, 229, .12);
+    --v2-surface-glass: rgba(22, 30, 26, .82);
+}
+
+/* Crisp WCAG keyboard focus rings everywhere */
+:focus-visible {
+    outline: 2px solid var(--green) !important;
+    outline-offset: 2px !important;
+}
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+    color: rgba(242, 238, 229, .54);
+}

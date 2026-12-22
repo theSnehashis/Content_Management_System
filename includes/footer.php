@@ -44,6 +44,20 @@
     </div>
 </footer>
 <button class="back-to-top" id="back-to-top" type="button" aria-label="Back to top" title="Back to top">↑</button>
+<div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="true"></div>
+<div class="fn-lightbox" id="fn-lightbox" role="dialog" aria-modal="true" aria-label="Image viewer" hidden>
+    <button type="button" class="fn-lightbox-close" id="fn-lightbox-close" aria-label="Close image">×</button>
+    <figure style="margin:0;text-align:center;">
+        <img id="fn-lightbox-img" src="" alt="">
+        <figcaption class="fn-lightbox-caption" id="fn-lightbox-caption"></figcaption>
+    </figure>
+</div>
+<nav class="mobile-bottom-dock" aria-label="Mobile quick navigation">
+    <a class="<?= ($activePage ?? '') === 'home' ? 'is-active' : '' ?>" href="index.php"><span aria-hidden="true">⌂</span><span>Home</span></a>
+    <button type="button" id="mobile-dock-search" aria-label="Search stories"><span aria-hidden="true">⌕</span><span>Search</span></button>
+    <a class="<?= ($activePage ?? '') === 'bookmarks' ? 'is-active' : '' ?>" href="bookmarks.php"><span aria-hidden="true">◇</span><span>Saved</span></a>
+    <a class="<?= in_array($activePage ?? '', ['profile', 'dashboard', 'admin'], true) ? 'is-active' : '' ?>" href="<?= current_author() !== null ? 'post-edit.php' : 'login.php' ?>"><span aria-hidden="true"><?= current_author() !== null ? '✎' : '♙' ?></span><span><?= current_author() !== null ? 'Write' : 'Sign in' ?></span></a>
+</nav>
 <div class="command-palette" id="command-palette" role="dialog" aria-modal="true" aria-label="Search the journal" hidden>
     <div class="command-palette-backdrop" data-close-palette></div>
     <div class="command-palette-panel">
@@ -281,7 +295,20 @@
             `).join('');
         };
 
+        const showSkeleton = () => {
+            paletteResults.innerHTML = Array.from({ length: 4 }, () => `
+                <div class="skeleton-row" aria-hidden="true">
+                    <span class="skeleton-thumb"></span>
+                    <span class="skeleton-copy">
+                        <span class="skeleton-line"></span>
+                        <span class="skeleton-line is-short"></span>
+                    </span>
+                </div>
+            `).join('');
+        };
+
         const runPaletteSearch = async (query) => {
+            showSkeleton();
             try {
                 const res = await fetch('api/search.php?q=' + encodeURIComponent(query));
                 const data = await res.json();
@@ -413,6 +440,115 @@
         window.addEventListener('load', () => {
             navigator.serviceWorker.register('/cms_blog/sw.js').catch(() => {});
         });
+    }
+
+    // Mobile dock search trigger
+    const dockSearch = document.getElementById('mobile-dock-search');
+    const desktopSearchTrigger = document.getElementById('open-command-palette');
+    if (dockSearch && desktopSearchTrigger) {
+        dockSearch.addEventListener('click', () => desktopSearchTrigger.click());
+    }
+
+    // Scrolled sticky header shrink + Hero manifesto subtle parallax
+    const siteHeader = document.querySelector('.site-header');
+    const heroImg = document.querySelector('.masthead-manifesto.has-hero-image .manifesto-image');
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const onScrollPolish = () => {
+        const y = window.scrollY || 0;
+        if (siteHeader) siteHeader.classList.toggle('is-scrolled', y > 80);
+        if (heroImg && !prefersReduced && y < 700) {
+            heroImg.style.setProperty('--hero-parallax', `${(y * 0.14).toFixed(1)}px`);
+        }
+    };
+    window.addEventListener('scroll', onScrollPolish, { passive: true });
+    onScrollPolish();
+
+    // Auto-promote flash banners into sleek floating toasts
+    const toastStack = document.getElementById('toast-stack');
+    if (toastStack) {
+        document.querySelectorAll('main > .flash').forEach((banner) => {
+            const text = (banner.querySelector('span')?.textContent || banner.textContent || '').replace('×', '').trim();
+            if (!text) return;
+            const isError = banner.classList.contains('flash-error');
+            const toast = document.createElement('div');
+            toast.className = 'toast-item ' + (isError ? 'toast-error' : 'toast-success');
+            toast.setAttribute('role', 'status');
+            const msg = document.createElement('span');
+            msg.textContent = text;
+            const closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'flash-dismiss';
+            closeBtn.textContent = '×';
+            closeBtn.setAttribute('aria-label', 'Dismiss');
+            closeBtn.addEventListener('click', () => toast.remove());
+            const bar = document.createElement('span');
+            bar.className = 'toast-progress';
+            toast.append(msg, closeBtn, bar);
+            toastStack.appendChild(toast);
+            banner.remove();
+            window.setTimeout(() => toast.remove(), 5200);
+        });
+    }
+
+    // Fluid full-screen image lightbox
+    const lightbox = document.getElementById('fn-lightbox');
+    const lightboxImg = document.getElementById('fn-lightbox-img');
+    const lightboxCap = document.getElementById('fn-lightbox-caption');
+    const lightboxClose = document.getElementById('fn-lightbox-close');
+    if (lightbox && lightboxImg && lightboxClose) {
+        const closeLb = () => { lightbox.hidden = true; lightboxImg.src = ''; };
+        document.querySelectorAll('.article-featured-image, .inline-figure img').forEach((img) => {
+            img.addEventListener('click', () => {
+                lightboxImg.src = img.currentSrc || img.src;
+                lightboxImg.alt = img.alt || '';
+                const figCap = img.closest('figure')?.querySelector('figcaption')?.textContent || img.alt || '';
+                if (lightboxCap) lightboxCap.textContent = figCap;
+                lightbox.hidden = false;
+            });
+        });
+        lightboxClose.addEventListener('click', closeLb);
+        lightbox.addEventListener('click', (e) => { if (e.target === lightbox) closeLb(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !lightbox.hidden) closeLb(); });
+    }
+
+    // Pull-quote hover Copy button
+    document.querySelectorAll('.article-content blockquote').forEach((bq) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'copy-quote-btn';
+        btn.textContent = 'Copy quote';
+        btn.addEventListener('click', async () => {
+            const raw = (bq.textContent || '').replace('Copy quote', '').trim();
+            try {
+                if (navigator.clipboard) await navigator.clipboard.writeText(`“${raw}”`);
+                btn.textContent = 'Copied ✓';
+                window.setTimeout(() => { btn.textContent = 'Copy quote'; }, 1800);
+            } catch (e) {}
+        });
+        bq.appendChild(btn);
+    });
+
+    // Active Table of Contents ScrollSpy
+    const tocLinks = Array.from(document.querySelectorAll('.article-toc a[href*="#"]'));
+    if (tocLinks.length > 0 && 'IntersectionObserver' in window) {
+        const headingMap = new Map();
+        tocLinks.forEach((link) => {
+            const hash = link.getAttribute('href').split('#')[1];
+            const heading = hash ? document.getElementById(hash) : null;
+            if (heading) headingMap.set(heading, link);
+        });
+        if (headingMap.size > 0) {
+            const spy = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        tocLinks.forEach((l) => l.classList.remove('is-active'));
+                        const activeLink = headingMap.get(entry.target);
+                        if (activeLink) activeLink.classList.add('is-active');
+                    }
+                });
+            }, { rootMargin: '-15% 0px -70% 0px' });
+            headingMap.forEach((_, heading) => spy.observe(heading));
+        }
     }
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {

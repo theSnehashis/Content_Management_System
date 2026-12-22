@@ -73,7 +73,13 @@ if ($author !== null) {
             }
         }
     </script>
+    <?php
+    $tokensVersion = (string) @filemtime(__DIR__ . '/../assets/css/tokens.css');
+    $finalCssVersion = (string) @filemtime(__DIR__ . '/../assets/css/frontend-final.css');
+    ?>
+    <link rel="stylesheet" href="assets/css/tokens.css?v=<?= h($tokensVersion) ?>">
     <link rel="stylesheet" href="assets/css/style.css?v=<?= h($styleVersion) ?>">
+    <link rel="stylesheet" href="assets/css/frontend-final.css?v=<?= h($finalCssVersion) ?>">
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>
